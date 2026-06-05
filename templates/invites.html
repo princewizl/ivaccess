@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- ── INVITES PAGE ────────────────────────────────────── -->
+      <div class="page" id="page-invites">
+        <div class="section-header">
+  <div>
+    <div class="section-title">Invitations</div>
+    {% if active_event %}
+    <div class="section-sub" style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+      <span style="color:var(--iv-gold);">{{ active_event.name }}</span>
+      &nbsp;·&nbsp;
+      <a href="{{ url_for('dashboard.invites_page') }}"
+         style="font-size:11px;color:var(--iv-muted);
+                border:0.5px solid rgba(255,255,255,0.1);
+                padding:2px 8px;border-radius:99px;
+                text-decoration:none;transition:color .2s;"
+         onmouseover="this.style.color='var(--iv-gold)'"
+         onmouseout="this.style.color='var(--iv-muted)'">
+        ✕ Clear filter
+      </a>
+    </div>
+    {% else %}
+    <div class="section-sub">Track statuses and send WhatsApp messages</div>
+    {% endif %}
+  </div>
+  <button class="btn btn-gold" onclick="openModal('modal-add-guest')">+ Add Guest</button>
+</div>
+<div class="filter-bar">
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="color:var(--iv-muted);flex-shrink:0">
+    <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>
+  <input class="filter-bar-search" id="inv-search"
+         placeholder="Search guest name or phone…"
+         oninput="filterInviteRows()">
+  <div class="filter-bar-divider"></div>
+  <select class="filter-select" id="inv-event-filter" onchange="filterInviteRows()">
+    <option value="">All events</option>
+    {% for ev in events %}
+    <option value="{{ ev.name|lower|e }}"
+      {% if active_event and active_event.id == ev.id %}selected{% endif %}>
+      {{ ev.name }}
+    </option>
+    {% endfor %}
+  </select>
+  <span class="filter-count" id="inv-count"></span>
+</div>
+
+        <div class="card" style="margin-bottom:1rem;">
+          <div class="tabs">
+            <div class="tab active" onclick="filterInvites('all',this)">All</div>
+            <div class="tab" onclick="filterInvites('pending',this)">Pending</div>
+            <div class="tab" onclick="filterInvites('accepted',this)">Accepted</div>
+            <div class="tab" onclick="filterInvites('confirmed',this)">Confirmed</div>
+            <div class="tab" onclick="filterInvites('declined',this)">Declined</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Guest</th><th>Event</th><th>Seats</th>
+                  <th>Phone</th><th>Status</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="invites-tbody">
+                {% for inv in invites %}
+                <tr data-status="{{ inv.status }}"
+    data-name="{{ inv.name|lower|e }}"
+    data-phone="{{ inv.phone|e }}"
+    data-event="{{ inv.event.name|lower|e }}">
+                  <td>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <div class="invite-avatar" style="width:30px;height:30px;font-size:11px;">
+                        {{ inv.name[:2]|upper }}
+                      </div>
+                      {{ inv.name }}
+                    </div>
+                  </td>
+                  <td style="color:var(--iv-muted)">{{ inv.event.name }}</td>
+                  <td>{{ inv.seats }}</td>
+                  <td style="font-size:12px;color:var(--iv-muted)">{{ inv.phone }}</td>
+                  <td><span class="pill {{ inv.pill_class }}">{{ inv.status }}</span></td>
+                  <td>
+  <div style="display:flex;gap:4px;">
+    {% if inv.status in ('pending',) %}
+      <button class="btn btn-wa btn-sm" onclick="sendWhatsApp({{ inv.id }})">Send WhatsApp</button>
+    {% elif inv.status == 'accepted' %}
+      <button class="btn btn-gold btn-sm" onclick="sendEmail({{ inv.id }})">Send Email</button>
+    {% elif inv.status == 'declined' %}
+      <button class="btn btn-outline btn-sm" onclick="resendInvite({{ inv.id }})">Resend</button>
+    {% elif inv.status == 'confirmed' %}
+      <span class="pill pill-confirmed" style="font-size:10px;">✓ Done</span>
+    {% endif %}
+    
+    <button class="btn btn-ghost btn-sm" onclick="sendEmail({{ inv.id }})">Email</button>
+  </div>
+</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" style="text-align:center;color:var(--iv-muted);padding:2rem;">
+                  No invites yet.
+                </td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination-container">
+    <button class="page-link" id="inv-prev" onclick="changeInvPage(-1)">Previous</button>
+    <span class="page-info" id="inv-page-num">Page 1 of 1</span>
+    <button class="page-link" id="inv-next" onclick="changeInvPage(1)">Next</button>
+</div>
+        </div>
+      </div><!-- /page-invites -->
+
+
+{% endblock %}
+{% block scripts %}
+<script>
+let _activeTab = 'all';
+
+// Called by the tab bar
+function filterInvites(status, tabEl) {
+  document.querySelectorAll('.tabs .tab').forEach(t => t.classList.remove('active'));
+  if (tabEl) tabEl.classList.add('active');
+  _activeTab = status;
+  filterInviteRows();
+}
+
+// Called by search + event-filter — also respects active tab
+function filterInviteRows() {
+  const q     = (document.getElementById('inv-search').value || '').toLowerCase();
+  const evF   = (document.getElementById('inv-event-filter').value || '').toLowerCase();
+  const rows  = document.querySelectorAll('#invites-tbody tr[data-status]');
+  let visible = 0;
+
+  rows.forEach(row => {
+    const name   = (row.dataset.name   || '').toLowerCase();
+    const phone  = (row.dataset.phone  || '').toLowerCase();
+    const event  = (row.dataset.event  || '').toLowerCase();
+    const status =  row.dataset.status || '';
+
+    const matchTab   = _activeTab === 'all' || status === _activeTab;
+    const matchQ     = !q   || name.includes(q)  || phone.includes(q);
+    const matchEvent = !evF || event.includes(evF);
+
+    const show = matchTab && matchQ && matchEvent;
+    row.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+
+  document.getElementById('inv-count').textContent =
+    visible + ' of ' + rows.length + ' invite' + (rows.length !== 1 ? 's' : '');
+}
+
+document.addEventListener('DOMContentLoaded', filterInviteRows);
+// ── Email Invite Logic ───────────────────────────────────────────────
+async function sendEmail(inviteId) {
+  if (!confirm('Are you sure you want to send an email invitation to this guest?')) {
+    return;
+  }
+
+  try {
+    const res = await fetch('/invites/send-e-i', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ invite_id: inviteId })
+    });
+    
+    const data = await res.json();
+
+    if (res.ok) {
+      alert(data.message || 'Email sent successfully!');
+      // Optional: location.reload(); to refresh statuses if needed
+    } else {
+      alert(data.error || 'Failed to send the email.');
+    }
+  } catch (err) {
+    console.error(err);
+    alert('A network error occurred while trying to send the email.');
+  }
+}
+</script>
+{% endblock %}

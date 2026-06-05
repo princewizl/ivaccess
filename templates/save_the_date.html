@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IVACCESS — Save the Date: {{ event.name }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    body {
+      background: var(--iv-bg);
+      background-image: radial-gradient(circle at 1px 1px, rgba(201,168,76,0.05) 1px, transparent 0);
+      background-size: 28px 28px;
+      color: var(--iv-white);
+      font-family: 'Outfit', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 4rem 1rem;
+    }
+
+    .invite-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0));
+      background-color: var(--iv-dark2);
+      border: 0.5px solid rgba(201,168,76,0.22);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 16px 60px rgba(0,0,0,0.55);
+      max-width: 700px;
+      width: 100%;
+      overflow: hidden;
+      animation: fadeUp 0.4s var(--ease-out) both;
+    }
+
+    .banner-wrap {
+      position: relative;
+      width: 100%;
+      background: linear-gradient(135deg, #1c1c1c, #2a2a2a);
+      overflow: hidden;
+    }
+
+    .invite-banner {
+      width: 100%;
+      height: auto;
+      max-height: 750px; /* Expanded range for standalone vertical designs if applicable */
+      object-fit: contain;
+      display: block;
+    }
+
+    .banner-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(8,8,8,0.3), rgba(8,8,8,0.05));
+      pointer-events: none;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 2rem 0.75rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="invite-card">
+  <div class="banner-wrap">
+    <img src="{{ url_for('static', filename=save_the_date.banner_image) }}" class="invite-banner" alt="Save the Date Graphic">
+    <div class="banner-overlay"></div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IVACCESS — Login</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+      background: var(--iv-bg);
+
+      background-image:
+        radial-gradient(circle at 1px 1px, rgba(201,168,76,0.05) 1px, transparent 0);
+
+      background-size: 28px 28px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 2.7rem 2rem 2rem;
+
+      background:
+        linear-gradient(
+          180deg,
+          rgba(255,255,255,0.03),
+          rgba(255,255,255,0.01)
+        ),
+        var(--iv-dark2);
+
+      border: 0.5px solid rgba(201,168,76,0.25);
+      border-radius: var(--radius-xl);
+
+      box-shadow:
+        0 10px 40px rgba(0,0,0,0.55),
+        0 0 0 1px rgba(201,168,76,0.08);
+
+      text-align: center;
+
+      backdrop-filter: blur(10px);
+
+      animation: fadeUp 0.4s var(--ease-out) both;
+    }
+
+    .auth-logo {
+      height: 56px;
+      margin-bottom: 1.3rem;
+
+      filter:
+        drop-shadow(0 0 12px rgba(201,168,76,0.35));
+    }
+
+    .auth-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--iv-gold);
+
+      margin-bottom: 0.4rem;
+      letter-spacing: 0.3px;
+    }
+
+    .auth-sub {
+      color: var(--iv-muted);
+      font-size: 13px;
+      line-height: 1.5;
+
+      margin-bottom: 1.8rem;
+    }
+
+    .form-group {
+      margin-bottom: 1rem;
+      text-align: left;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 6px;
+
+      font-size: 12px;
+      font-weight: 600;
+
+      color: rgba(255,255,255,0.85);
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 12px 14px;
+
+      background: var(--iv-dark3);
+      border: 1px solid rgba(201,168,76,0.18);
+
+      border-radius: 10px;
+
+      color: var(--iv-white);
+
+      transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+    }
+
+    .form-input:focus {
+      outline: none;
+
+      border-color: rgba(201,168,76,0.55);
+
+      box-shadow:
+        0 0 0 4px rgba(201,168,76,0.08);
+
+      transform: translateY(-1px);
+    }
+
+    .password-wrap {
+      position: relative;
+    }
+
+    .toggle-password {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+
+      background: none;
+      border: none;
+
+      color: var(--iv-muted);
+      cursor: pointer;
+
+      font-size: 12px;
+    }
+
+    .btn {
+      width: 100%;
+      margin-top: 0.4rem;
+    }
+
+    .extra-links {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+
+      margin-top: 1rem;
+
+      font-size: 12.5px;
+      color: var(--iv-muted);
+    }
+
+    .extra-links a {
+      color: var(--iv-gold);
+      text-decoration: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .extra-links a:hover {
+      opacity: 0.8;
+    }
+
+    .signup-link {
+      margin-top: 1.4rem;
+      font-size: 12.5px;
+      color: var(--iv-muted);
+    }
+
+    .signup-link a {
+      color: var(--iv-gold);
+      text-decoration: none;
+    }
+
+    /* Alerts */
+
+    .alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+
+      padding: 12px 13px;
+      border-radius: 12px;
+
+      margin-bottom: 1rem;
+
+      font-size: 12px;
+      line-height: 1.45;
+
+      border: 1px solid transparent;
+
+      text-align: left;
+    }
+
+    .alert-icon {
+      flex: 0 0 auto;
+
+      width: 18px;
+      height: 18px;
+
+      margin-top: 1px;
+
+      border-radius: 50%;
+
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .alert-success {
+      background: rgba(201,168,76,0.10);
+      border-color: rgba(201,168,76,0.22);
+      color: #f3dfaa;
+    }
+
+    .alert-success .alert-icon {
+      background: rgba(201,168,76,0.18);
+      color: var(--iv-gold);
+    }
+
+    .alert-danger {
+      background: rgba(255,90,90,0.08);
+      border-color: rgba(255,90,90,0.15);
+      color: #ffc7c7;
+    }
+
+    .alert-danger .alert-icon {
+      background: rgba(255,90,90,0.15);
+      color: #ffb0b0;
+    }
+
+    .alert-info {
+      background: rgba(120,160,255,0.08);
+      border-color: rgba(120,160,255,0.15);
+      color: #dbe7ff;
+    }
+
+    .alert-info .alert-icon {
+      background: rgba(120,160,255,0.15);
+      color: #dbe7ff;
+    }
+
+    @media(max-width: 480px) {
+      .auth-card {
+        padding: 2rem 1.2rem;
+      }
+
+      .auth-title {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="auth-card">
+
+    <img
+      src="{{ url_for('static', filename='img/ivaccesslogo.png') }}"
+      class="auth-logo"
+      alt="IVACCESS Logo"
+    >
+
+    <div class="auth-title">Welcome Back</div>
+
+    <div class="auth-sub">
+      Sign in to your IVACCESS dashboard
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">
+            <span class="alert-icon">
+              {% if category == 'success' %}
+                ✓
+              {% elif category == 'danger' %}
+                !
+              {% else %}
+                i
+              {% endif %}
+            </span>
+
+            <span>{{ message }}</span>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.login') }}">
+
+      {{ form.hidden_tag() if form else '' }}
+
+      <div class="form-group">
+        <label class="form-label">Email</label>
+
+        <input
+          type="email"
+          name="email"
+          class="form-input"
+          placeholder="Enter your email"
+          required
+        >
+      </div>
+
+      <div class="form-group">
+
+        <label class="form-label">Password</label>
+
+        <div class="password-wrap">
+
+          <input
+            type="password"
+            name="password"
+            id="password"
+            class="form-input"
+            placeholder="Enter your password"
+            required
+          >
+
+          <button
+            type="button"
+            class="toggle-password"
+            onclick="togglePassword()"
+          >
+            Show
+          </button>
+
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-gold">
+        Login
+      </button>
+
+    </form>
+
+    <div class="extra-links">
+      <a href="{{ url_for('auth.reset_password') }}">
+        Forgot password?
+      </a>
+
+      <span>Secure Login</span>
+    </div>
+
+    <div class="signup-link">
+      New here?
+      <a href="{{ url_for('auth.register_client') }}">
+        Create account
+      </a>
+    </div>
+
+  </div>
+
+  <script>
+    function togglePassword() {
+      const passwordInput = document.getElementById("password");
+      const toggleBtn = document.querySelector(".toggle-password");
+
+      if (passwordInput.type === "password") {
+        passwordInput.type = "text";
+        toggleBtn.textContent = "Hide";
+      } else {
+        passwordInput.type = "password";
+        toggleBtn.textContent = "Show";
+      }
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,981 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  /* Base improvements for button layouts across all views */
+  .actions-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 16px 16px;
+  }
+  .primary-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .primary-actions .btn {
+    flex: 1;
+    min-width: 90px;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .secondary-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 0.5px solid rgba(201,168,76,0.12);
+  }
+  .secondary-actions-right {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* View Switcher Controls */
+  .view-switcher-group {
+    display: flex;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 3px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    margin-left: auto;
+  }
+  .view-btn {
+    background: transparent;
+    border: none;
+    color: var(--iv-muted);
+    padding: 4px 10px;
+    font-size: 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .view-btn.active {
+    background: var(--iv-gold);
+    color: var(--iv-dark);
+    font-weight: 600;
+  }
+
+  .action-ribbon {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 10px;
+    margin-top: 4px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  }
+  
+  .tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--iv-muted);
+    padding: 5px 10px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    text-decoration: none;
+    transition: all 0.2s ease;
+    cursor: pointer;
+  }
+  
+  .tool-btn:hover {
+    background: rgba(201,168,76,0.08);
+    color: var(--iv-gold);
+    border-color: rgba(201,168,76,0.2);
+  }
+
+  .tool-btn-highlight {
+    background: rgba(201,168,76,0.1);
+    color: var(--iv-gold);
+    border-color: rgba(201,168,76,0.15);
+  }
+
+  /* ── VIEW 1: LIST VIEW OVERRIDES ── */
+  .events-grid.view-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .events-grid.view-list .event-card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 12px;
+    gap: 16px;
+    width: 100%;
+  }
+  .events-grid.view-list .event-banner {
+    width: 110px;
+    height: 110px;
+    border-radius: 6px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .events-grid.view-list .event-card-body {
+    flex: 1;
+    padding: 0;
+  }
+  .events-grid.view-list .actions-container {
+    width: 320px;
+    padding: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.05);
+    padding-left: 16px;
+  }
+
+  /* ── VIEW 2: TABLE VIEW OVERRIDES ── */
+  .table-header-row {
+    display: none;
+    grid-template-columns: 60px 2fr 1.5fr 1.2fr 2.5fr;
+    padding: 10px 16px;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid rgba(201,168,76,0.15);
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--iv-gold);
+    letter-spacing: 0.5px;
+    font-weight: 600;
+  }
+  .events-grid.view-table-active .table-header-row {
+    display: grid;
+  }
+  .events-grid.view-table {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+  }
+  .events-grid.view-table .event-card {
+    display: grid;
+    grid-template-columns: 60px 2fr 1.5fr 1.2fr 2.5fr;
+    align-items: center;
+    padding: 10px 16px;
+    border-radius: 0;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    background: transparent;
+    box-shadow: none;
+    gap: 12px;
+  }
+  .events-grid.view-table .event-card:hover {
+    transform: none;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .events-grid.view-table .event-banner {
+    width: 44px;
+    height: 44px;
+    border-radius: 4px;
+    margin: 0;
+  }
+  .events-grid.view-table .event-card-body {
+    padding: 0;
+    display: contents; /* Allows structural children to break out into grid layout positions */
+  }
+  .events-grid.view-table .event-title {
+    margin: 0;
+    font-size: 14px;
+  }
+  .events-grid.view-table .event-date {
+    margin: 0;
+    font-size: 12px;
+  }
+  .events-grid.view-table .progress-bar {
+    display: none; /* Hide progress bar in compact table mode to maximize data density */
+  }
+  .events-grid.view-table .event-meta {
+    display: flex;
+    gap: 10px;
+    margin: 0;
+  }
+  .events-grid.view-table .event-meta-item {
+    font-size: 11px;
+  }
+  .events-grid.view-table .event-meta-item span {
+    display: inline;
+    margin-left: 4px;
+  }
+  .events-grid.view-table .actions-container {
+    padding: 0;
+    margin: 0;
+  }
+  .events-grid.view-table .secondary-actions {
+    border-top: none;
+    padding-top: 0;
+    margin-top: 4px;
+  }
+
+  /* Responsive fixes for view modes */
+  @media (max-width: 992px) {
+    .events-grid.view-list .event-card, .events-grid.view-table .event-card {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .events-grid.view-list .actions-container, .events-grid.view-table .actions-container {
+      width: 100%;
+      border-left: none;
+      padding-left: 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 10px;
+    }
+    .events-grid.view-table-active .table-header-row {
+      display: none;
+    }
+  }
+</style>
+
+<div class="page active" id="page-events">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Events</div>
+      <div class="section-sub">Create and manage your events</div>
+    </div>
+    <button class="btn btn-gold" onclick="openModal('modal-create-event')">+ Create Event</button>
+  </div>
+
+  {% if events %}
+  <div class="filter-bar">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="color:var(--iv-muted);flex-shrink:0">
+      <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.3"/>
+      <path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>
+    <input class="filter-bar-search" id="ev-search"
+           placeholder="Search events by name, venue, or creator…" 
+           oninput="filterEvents()">
+    <div class="filter-bar-divider"></div>
+    <select class="filter-select" id="ev-sort" onchange="filterEvents()">
+      <option value="date-desc">Newest first</option>
+      <option value="date-asc">Oldest first</option>
+      <option value="name">Name A–Z</option>
+      <option value="invites">Most invited</option>
+    </select>
+    <div class="filter-bar-divider"></div>
+    <select class="filter-select" id="ev-status-filter" onchange="filterEvents()">
+      <option value="all">All events</option>
+      <option value="has-invites">Has invites</option>
+      <option value="no-invites">No invites yet</option>
+    </select>
+    <span class="filter-count" id="ev-count"></span>
+    
+    <div class="view-switcher-group">
+      <button class="view-btn active" id="view-btn-grid" onclick="toggleLayoutView('grid')">📱 Grid</button>
+      <button class="view-btn" id="view-btn-list" onclick="toggleLayoutView('list')">📝 List</button>
+      <button class="view-btn" id="view-btn-table" onclick="toggleLayoutView('table')">📊 Table</button>
+    </div>
+  </div>
+
+  <div class="events-container-wrapper">
+    <div class="events-grid" id="events-grid">
+      
+      <div class="table-header-row">
+        <div>Banner</div>
+        <div>Event Name / Details</div>
+        <div>Date & Venue</div>
+        <div>Metrics</div>
+        <div style="text-align: right; padding-right: 16px;">Actions</div>
+      </div>
+
+      {% for ev in events %}
+      <div class="event-card"
+           data-name="{{ ev.name|lower|e }}"
+           data-venue="{{ (ev.venue or '')|lower|e }}"
+           data-creator="{{ (ev.owner.full_name or ev.owner.username or '')|lower|e }}" data-date="{{ ev.date|e }}"
+           data-date="{{ ev.date|e }}"
+           data-invites="{{ ev.inv_total }}"
+           onclick='openEventsDetail({
+               id:          {{ ev.id|tojson }},
+               name:        {{ ev.name|tojson }},
+               date:        {{ ev.date|tojson }},
+               time:        {{ ev.time|tojson }},
+               venue:       {{ ev.venue|tojson }},
+               capacity:    {{ ev.capacity|tojson }},
+               max_seats:   {{ (ev.max_seats or 0)|tojson }},
+               description: {{ (ev.description or "")|tojson }},
+               banner:      {{ (ev.banner_image or "")|tojson }},
+               link_token:  {{ (ev.link.url_token if ev.link else "")|tojson }},
+               rsvp_enabled:   {{ (ev.link.enable_web_rsvp if ev.link else false)|tojson }},
+               whatsapp_ver:   {{ (ev.link.require_whatsapp_verification if ev.link else false)|tojson }},
+               views:       {{ (ev.link.views if ev.link else 0)|tojson }}
+           })'>
+
+        {% set banner_url = url_for('static', filename=ev.banner_image) if ev.banner_image else url_for('static', filename='img/default-event.jpg') %}
+        <div class="event-banner" style="background-image: url('{{ banner_url }}'); background-size: cover; background-position: center;">
+          {% if not ev.banner_image %}
+            <div class="banner-placeholder">🎪</div>
+          {% endif %}
+        </div>
+
+        <div class="event-card-body">
+          <div>
+            <div class="event-title">{{ ev.name }}</div>
+            {% if current_user.role == 'admin' %}
+            <div style="font-size: 11px; color: var(--iv-gold); margin-bottom: 8px; font-weight: 500;">
+              👤 Created by: {{ ev.owner.full_name or ev.owner.username }}
+            </div>
+            {% endif %}
+          </div>
+          <div class="event-date">📅 {{ ev.date }}{% if ev.time %} · {{ ev.time }}{% endif %} &nbsp; 📍 {{ ev.venue or '—' }}</div>
+          
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:{{ ev.acceptance_pct }}%"></div>
+          </div>
+          
+          <div class="event-meta">
+            <div class="event-meta-item">Capacity<span>{{ ev.capacity or '—' }}</span></div>
+            <div class="event-meta-item">Invited<span>{{ ev.inv_total }}</span></div>
+            <div class="event-meta-item">Accepted<span>{{ ev.inv_accepted }}</span></div>
+            <div class="event-meta-item">In<span>{{ ev.inv_confirmed }}</span></div>
+          </div>
+        </div>
+
+        <div class="actions-container">
+          <div class="primary-actions">
+            <a class="btn btn-gold btn-sm"
+               style="text-decoration:none;"
+               onclick="event.stopPropagation()"
+               href="{{ url_for('dashboard.invites_page') }}?event_id={{ ev.id }}">
+              👥 Guest List
+            </a>
+            <button class="btn btn-outline btn-sm"
+                    onclick="event.stopPropagation(); openAddGuestForEvent({{ ev.id }}, '{{ ev.name|e }}')">
+              + Invite
+            </button>
+            <button class="btn btn-outline btn-sm"
+                    onclick="event.stopPropagation(); openBulkInvite({{ ev.id }}, '{{ ev.name|e }}')">
+              📁 Bulk
+            </button>
+          </div>
+
+          <div class="action-ribbon">
+            <button type="button" class="tool-btn" 
+                    onclick='event.stopPropagation(); openEventsDetail({
+                        id: {{ ev.id|tojson }},
+                        name: {{ ev.name|tojson }},
+                        date: {{ ev.date|tojson }},
+                        time: {{ ev.time|tojson }},
+                        venue: {{ ev.venue|tojson }},
+                        capacity: {{ ev.capacity|tojson }},
+                        max_seats: {{ (ev.max_seats or 0)|tojson }},
+                        description: {{ (ev.description or "")|tojson }},
+                        banner: {{ (ev.banner_image or "")|tojson }},
+                        link_token: {{ (ev.link.url_token if ev.link else "")|tojson }},
+                        rsvp_enabled: {{ (ev.link.enable_web_rsvp if ev.link else false)|tojson }},
+                        whatsapp_ver: {{ (ev.link.require_whatsapp_verification if ev.link else false)|tojson }},
+                        views: {{ (ev.link.views if ev.link else 0)|tojson }}
+                    })'>
+              ⚙️ Details
+            </button>
+
+            {% if current_user.subscription and current_user.subscription.plan.can_cohosts %}
+            <button type="button" class="tool-btn" 
+                    onclick='event.stopPropagation(); openAddCohostForEvent({{ ev.id }}, {{ ev.name|tojson }})'>
+              🤝 Co-host
+            </button>
+            {% endif %}
+            
+            {% if current_user.subscription and current_user.subscription.plan and current_user.subscription.plan.can_table_management %}
+            <a href="{{ url_for('dashboard.tables_page', event_id=ev.id) }}" class="tool-btn" onclick="event.stopPropagation()">
+              🪑 Tables
+            </a>
+            {% endif %}
+
+            {% if current_user.subscription and current_user.subscription.plan and current_user.subscription.plan.can_well_wishes and ev.link and ev.link.enable_well_wishes %}
+            <a href="{{ url_for('dashboard.view_well_wishes', event_id=ev.id) }}" class="tool-btn" onclick="event.stopPropagation()">
+              💌 Wishes
+            </a>
+            {% endif %}
+            
+            {% if ev.save_the_date %}
+              <a href="{{ url_for('events.view_save_the_date', event_id=ev.id) }}" class="tool-btn tool-btn-highlight" target="_blank" onclick="event.stopPropagation()">
+                🔗 View Save the Date
+              </a>
+            {% else %}
+              <button type="button" class="tool-btn" onclick='event.stopPropagation(); openSaveTheDateModal({{ ev.id }})'>
+                🗓️ Save the Date
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="pagination-container" id="ev-pagination">
+    <button class="page-link" id="ev-prev" onclick="changeEvPage(-1)">Previous</button>
+    <span class="page-info" id="ev-page-num">Page 1 of 1</span>
+    <button class="page-link" id="ev-next" onclick="changeEvPage(1)">Next</button>
+  </div>
+
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon">🎪</span>
+    No events yet. Create your first event to get started.
+  </div>
+  {% endif %}
+</div>
+
+
+<div class="modal-overlay" id="modal-bulk-invite" style="display:none;" onclick="if(event.target===this)closeModal('modal-bulk-invite')">
+  <div class="modal" style="max-width:550px;">
+    <div class="modal-header">
+      <div class="modal-title">Bulk Invite Guests</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-bulk-invite')">✕</button>
+    </div>
+
+    <div style="margin-bottom: 20px;">
+      <p style="font-size: 13px; color: var(--iv-muted);">
+        Event: <strong id="bulk-event-name" style="color: var(--iv-gold);"></strong>
+      </p>
+    </div>
+
+    <div id="bulk-step-1">
+      <div style="background: rgba(201,168,76,0.1); padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between;">
+        <div style="font-size: 12px;">
+          <strong>Step 1:</strong> Download the template<br>and fill in guest details.
+        </div>
+        <a href="{{ url_for('invites.download_invite_template') }}" class="btn btn-sm btn-gold">
+          ⬇️ Template
+        </a>
+      </div>
+
+      <form id="form-bulk-invite" enctype="multipart/form-data">
+        <input type="hidden" id="bulk-event-id" name="event_id">
+        <div class="form-group">
+          <label class="form-label">Step 2: Upload Excel/CSV File</label>
+          <input type="file" name="file" class="form-input" accept=".xlsx, .xls, .csv" required>
+        </div>
+        <div style="margin-top: 20px; display: flex; gap: 10px;">
+          <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('modal-bulk-invite')">Cancel</button>
+          <button type="submit" class="btn btn-gold" style="flex:1">Preview Data</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="bulk-step-2" style="display:none;">
+      <div style="font-size: 13px; color: var(--iv-fg); margin-bottom: 10px;">
+        <strong>Step 3:</strong> Review Guests. <span id="bulk-valid-count" style="color: var(--iv-gold); font-weight: bold;"></span> valid guests found.
+      </div>
+      
+      <div style="max-height: 250px; overflow-y: auto; background: var(--iv-dark2); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 5px; margin-bottom: 15px;">
+        <table style="width: 100%; font-size: 12px; border-collapse: collapse; text-align: left;">
+          <thead>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--iv-muted);">
+              <th style="padding: 8px;">Name</th>
+              <th style="padding: 8px;">Phone</th>
+              <th style="padding: 8px;">Seats</th>
+              <th style="padding: 8px;">Status</th>
+            </tr>
+          </thead>
+          <tbody id="bulk-preview-body">
+            </tbody>
+        </table>
+      </div>
+
+      <div style="margin-top: 20px; display: flex; gap: 10px;">
+        <button type="button" class="btn btn-outline" style="flex:1" onclick="resetBulkModal()">Back / Re-upload</button>
+        <button type="button" id="btn-bulk-send" class="btn btn-gold" style="flex:1" onclick="confirmAndSendBulk()">Send Invites</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-overlay" id="modal-event-detail" style="display:none;" onclick="if(event.target===this)closeModal('modal-event-detail')">
+  <div class="modal" style="max-width:650px;">
+    <div class="modal-header">
+      <div class="modal-title">Event Overview</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-event-detail')">✕</button>
+    </div>
+
+    <div id="ed-banner" style="height:160px; border-radius:8px; background-size:cover; background-position:center; margin-bottom:1rem;"></div>
+
+    <div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px;">
+      <div>
+        <h2 id="ed-name" style="margin:0 0 5px 0; color:var(--iv-gold);"></h2>
+        <p id="ed-description" style="font-size:13px; color:var(--iv-muted); line-height:1.5; white-space: pre-wrap;"></p>
+
+        <div style="margin-top:1.5rem;">
+          <div style="font-size:11px; text-transform:uppercase; color:var(--iv-gold); margin-bottom:8px; opacity:0.7;">Location & Time</div>
+          <div id="ed-datetime" style="font-size:13px; margin-bottom:4px;"></div>
+          <div id="ed-venue" style="font-size:13px; font-weight:600;"></div>
+        </div>
+      </div>
+
+      <div style="background:rgba(255,255,255,0.03); padding:15px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+        <div style="font-size:11px; text-transform:uppercase; color:var(--iv-muted); margin-bottom:10px;">RSVP Stats</div>
+        <div style="font-size:20px; font-weight:700; color:var(--iv-fg);" id="ed-views">0</div>
+        <div style="font-size:10px; color:var(--iv-muted); margin-bottom:15px;">Page Views</div>
+        <hr style="opacity:0.1; margin:10px 0;">
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <span id="ed-badge-rsvp" class="pill">Web RSVP</span>
+          <span id="ed-badge-wa" class="pill">WA Verification</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:1.5rem; background:rgba(201,168,76,0.05); padding:12px; border-radius:6px; border:0.5px solid rgba(201,168,76,0.2);">
+      <div style="font-size:11px; color:var(--iv-gold); margin-bottom:5px;">Public RSVP Link</div>
+      <div style="display:flex; gap:8px;">
+        <input id="ed-link" class="form-input" readonly style="font-size:12px; background:transparent;">
+        <button class="btn btn-gold btn-sm" onclick="copyEventLink()">Copy</button>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:2rem;">
+      <button class="btn btn-outline" onclick="closeModal('modal-event-detail')">Close</button>
+      <button class="btn btn-gold" id="ed-edit-btn" type="button">Edit Event</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-overlay" id="modal-event-edit" style="display:none;" onclick="if(event.target===this)closeModal('modal-event-edit')">
+  <div class="modal" style="max-width:650px;">
+    <div class="modal-header">
+      <div class="modal-title">Edit Event</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-event-edit')">✕</button>
+    </div>
+
+    <form id="event-edit-form" enctype="multipart/form-data">
+      <input type="hidden" id="edit-event-id" name="event_id">
+
+      <label>Name</label>
+      <input class="form-input" id="edit-name" name="name" required>
+
+      <label>Date</label>
+      <input class="form-input" id="edit-date" name="date" type="date" required>
+
+      <label>Time</label>
+      <input class="form-input" id="edit-time" name="time" type="time">
+
+      <label>Venue</label>
+      <input class="form-input" id="edit-venue" name="venue" required>
+
+      <label>Description</label>
+      <textarea class="form-input" id="edit-description" name="description" rows="5" placeholder="Brief event description…"></textarea>
+
+      <label>Capacity</label>
+      <input class="form-input" id="edit-capacity" name="capacity" type="number">
+
+      <label>Seats</label>
+      <input class="form-input" id="edit-seats" name="seats" type="number">
+
+      <label>Banner Image</label>
+      <input class="form-input" name="banner_image" type="file" accept="image/*">
+
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:1.5rem;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-event-edit')">Cancel</button>
+        <button type="submit" class="btn btn-gold">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-save-the-date" style="display:none;" onclick="if(event.target===this)closeModal('modal-save-the-date')">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <div class="modal-title">Create Save the Date</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-save-the-date')">✕</button>
+    </div>
+
+    <div style="margin-bottom: 20px;">
+      <p style="font-size: 13px; color: var(--iv-muted); line-height: 1.5;">
+        Upload a feature banner to generate a "Save the Date" page and start building anticipation.
+      </p>
+    </div>
+
+    <form id="form-save-the-date" enctype="multipart/form-data">
+      <input type="hidden" id="std-event-id" name="event_id">
+      
+      <div class="form-group" style="margin-bottom: 15px;">
+        <label class="form-label">Banner Image</label>
+        <input type="file" name="banner_image" id="std-banner-image" class="form-input" accept="image/*" required>
+        <div style="font-size: 11px; color: var(--iv-muted); margin-top: 4px;">Upload a high-quality image (JPG or PNG).</div>
+      </div>
+      
+      <div style="display: flex; gap: 10px; margin-top: 1.5rem;">
+        <button type="button" class="btn btn-outline" style="flex:1" onclick="closeModal('modal-save-the-date')">Cancel</button>
+        <button type="submit" class="btn btn-gold" style="flex:1" id="btn-std-submit">Upload & Generate Link</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-table-manager" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-table-manager')">
+  <div class="modal" style="max-width:700px;">
+    <div class="modal-header">
+      <div class="modal-title">Table Management</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-table-manager')">✕</button>
+    </div>
+
+    <p style="font-size:13px; color:var(--iv-muted); margin-bottom:10px;">
+      Event: <strong id="tm-event-name" style="color:var(--iv-gold);"></strong>
+    </p>
+
+    <form id="form-create-table" style="display:grid; grid-template-columns: 2fr 1fr auto; gap:10px; margin-bottom:16px;">
+      <input type="hidden" id="tm-event-id" name="event_id">
+      <input class="form-input" name="name" placeholder="Table name">
+      <input class="form-input" name="seats" type="number" min="1" placeholder="Seats">
+      <button class="btn btn-gold" type="submit">Add Table</button>
+    </form>
+
+    <div id="tm-table-list"></div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+  // ── Save the Date Modal Logic ───────────────────────────────────────────────
+// ── Save the Date Modal Logic ───────────────────────────────────────────────
+function openSaveTheDateModal(eventId) {
+  document.getElementById('std-event-id').value = eventId;
+  // Reset the form so previous file selections are cleared
+  document.getElementById('form-save-the-date').reset();
+  openModal('modal-save-the-date');
+}
+
+document.getElementById('form-save-the-date').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const eventId = document.getElementById('std-event-id').value;
+  const btn = document.getElementById('btn-std-submit');
+
+  btn.disabled = true;
+  btn.textContent = 'Uploading...';
+
+  // Automatically captures all form fields, including the file
+  const formData = new FormData(this);
+
+  try {
+    const res = await fetch(`/events/${eventId}/save-the-date`, { 
+        method: 'POST',
+        body: formData // Send the FormData directly
+    });
+    
+    const data = await res.json();
+
+    if (res.ok) {
+      closeModal('modal-save-the-date');
+      location.reload(); // Reload to show the newly generated link on the card
+    } else {
+      alert(data.error || 'Failed to create Save the Date.');
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Network error while uploading. Please try again.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Upload & Generate Link';
+  }
+});
+// ── ADDITIVE LAYOUT MANAGER (Preserves all current JS) ──────────────────────
+function toggleLayoutView(viewMode) {
+  const grid = document.getElementById('events-grid');
+  const wrapper = document.querySelector('.events-container-wrapper');
+  
+  // Reset previous view classes
+  grid.classList.remove('view-list', 'view-table');
+  wrapper.classList.remove('view-table-active');
+  
+  document.getElementById('view-btn-grid').classList.remove('active');
+  document.getElementById('view-btn-list').classList.remove('active');
+  document.getElementById('view-btn-table').classList.remove('active');
+  
+  // Apply selected layout
+  if (viewMode === 'list') {
+    grid.classList.add('view-list');
+    document.getElementById('view-btn-list').classList.add('active');
+  } else if (viewMode === 'table') {
+    grid.classList.add('view-table');
+    wrapper.classList.add('view-table-active');
+    document.getElementById('view-btn-table').classList.add('active');
+  } else {
+    document.getElementById('view-btn-grid').classList.add('active');
+  }
+}
+
+// ── Shared state ────────────────────────────────────────────────────────────
+window.currentEvent  = null;
+let   currentEvPage  = 1;
+const evsPerPage     = 6;
+
+// ── Open event detail modal ─────────────────────────────────────────────────
+function openEventsDetail(d) {
+  window.currentEvent = d;
+
+  document.getElementById('ed-name').textContent        = d.name        || '';
+  document.getElementById('ed-description').textContent = d.description || 'No description provided.';
+  document.getElementById('ed-datetime').textContent    = `📅 ${d.date || ''} at ${d.time || 'TBA'}`;
+  document.getElementById('ed-venue').textContent       = `📍 ${d.venue || 'No venue set'}`;
+  document.getElementById('ed-views').textContent       = d.views || 0;
+
+  // Banner
+  const banner = document.getElementById('ed-banner');
+  banner.style.backgroundImage = d.banner
+    ? `url('/static/${d.banner}')`
+    : "url('/static/img/default-event.jpg')";
+
+  // RSVP badge
+  const rsvpBadge = document.getElementById('ed-badge-rsvp');
+  rsvpBadge.className   = d.rsvp_enabled ? 'pill pill-accepted' : 'pill pill-declined';
+  rsvpBadge.textContent = d.rsvp_enabled ? 'RSVP Enabled'      : 'RSVP Disabled';
+
+  // WhatsApp badge
+  const waBadge = document.getElementById('ed-badge-wa');
+  waBadge.className   = d.whatsapp_ver ? 'pill pill-accepted' : 'pill pill-sent';
+  waBadge.textContent = d.whatsapp_ver ? 'WA Verified'        : 'Standard RSVP';
+
+  // Public link
+  document.getElementById('ed-link').value = d.link_token
+  ? `${window.location.origin}/invite/e/%7B%7B1%7D%7D${d.link_token}`
+  : 'Link not generated';
+
+  openModal('modal-event-detail');
+}
+
+// ── Copy RSVP link ───────────────────────────────────────────────────────────
+function copyEventLink() {
+  const input = document.getElementById('ed-link');
+  input.select();
+  input.setSelectionRange(0, 99999);
+  navigator.clipboard.writeText(input.value);
+  alert('RSVP Link copied to clipboard!');
+}
+
+// ── Edit button: populate & open edit modal ──────────────────────────────────
+document.getElementById('ed-edit-btn').addEventListener('click', function () {
+  const d = window.currentEvent;
+  if (!d) return;
+
+  document.getElementById('edit-event-id').value    = d.id          || '';
+  document.getElementById('edit-name').value        = d.name        || '';
+  document.getElementById('edit-date').value        = d.date        || '';
+  document.getElementById('edit-time').value        = d.time        || '';
+  document.getElementById('edit-venue').value       = d.venue       || '';
+  document.getElementById('edit-description').value = d.description || '';
+  document.getElementById('edit-capacity').value    = d.capacity    || '';
+  document.getElementById('edit-seats').value       = d.max_seats   || '';
+
+  closeModal('modal-event-detail');
+  openModal('modal-event-edit');
+});
+
+// ── Edit form submit ─────────────────────────────────────────────────────────
+document.getElementById('event-edit-form').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const eventId  = document.getElementById('edit-event-id').value;
+  const formData = new FormData(this);
+  const btn      = this.querySelector('button[type="submit"]');
+
+  btn.disabled    = true;
+  btn.textContent = 'Saving…';
+
+  try {
+    const res  = await fetch(`/events/${eventId}/edit`, { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (res.ok) {
+      closeModal('modal-event-edit');
+      location.reload();
+    } else {
+      alert(data.error || 'Failed to update event.');
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Network error. Please try again.');
+  } finally {
+    btn.disabled    = false;
+    btn.textContent = 'Save Changes';
+  }
+});
+
+// ── Bulk invite modal ────────────────────────────────────────────────────────
+let validBulkGuests = []; 
+
+function openBulkInvite(eventId, eventName) {
+  document.getElementById('bulk-event-id').value = eventId;
+  document.getElementById('bulk-event-name').textContent = eventName;
+  resetBulkModal();
+  openModal('modal-bulk-invite');
+}
+
+function resetBulkModal() {
+  document.getElementById('bulk-step-1').style.display = 'block';
+  document.getElementById('bulk-step-2').style.display = 'none';
+  document.getElementById('form-bulk-invite').reset();
+  validBulkGuests = [];
+}
+
+// 1. Upload and Preview
+document.getElementById('form-bulk-invite').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const formData = new FormData(this);
+  const btn = this.querySelector('button[type="submit"]');
+
+  btn.disabled = true;
+  btn.textContent = 'Parsing...';
+
+  try {
+    const resp = await fetch('/invites/bulk-preview', { method: 'POST', body: formData });
+    const res = await resp.json();
+
+    if (!resp.ok) {
+      alert('Error: ' + (res.error || 'Upload failed'));
+    } else {
+      const tbody = document.getElementById('bulk-preview-body');
+      tbody.innerHTML = '';
+      validBulkGuests = [];
+
+      res.preview.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid rgba(255,255,255,0.05)';
+        
+        let statusBadge = '';
+        if (row.status === 'valid') {
+          validBulkGuests.push(row); 
+          statusBadge = `<span style="color: #28a745;">Ready</span>`;
+        } else {
+          statusBadge = `<span style="color: #dc3545;">${row.msg}</span>`;
+        }
+
+        tr.innerHTML = `
+          <td style="padding: 8px; color: var(--iv-fg);">${row.name}</td>
+          <td style="padding: 8px; color: var(--iv-muted);">${row.phone}</td>
+          <td style="padding: 8px; color: var(--iv-muted);">${row.seats}</td>
+          <td style="padding: 8px;">${statusBadge}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('bulk-valid-count').textContent = validBulkGuests.length;
+      document.getElementById('bulk-step-1').style.display = 'none';
+      document.getElementById('bulk-step-2').style.display = 'block';
+      
+      document.getElementById('btn-bulk-send').disabled = (validBulkGuests.length === 0);
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Network error or server timeout.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Preview Data';
+  }
+});
+
+// 2. Confirm and Send
+async function confirmAndSendBulk() {
+  if (validBulkGuests.length === 0) return;
+
+  const eventId = document.getElementById('bulk-event-id').value;
+  const btn = document.getElementById('btn-bulk-send');
+
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+
+  try {
+    const resp = await fetch('/invites/bulk-send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_id: eventId, guests: validBulkGuests })
+    });
+    const res = await resp.json();
+
+    if (!resp.ok) {
+      alert('Error: ' + (res.error || 'Failed to send invites'));
+    } else {
+      let msg = res.message;
+      if (res.failed_count > 0) msg += `\n\nNote: ${res.failed_count} failed. Check phone numbers.`;
+      alert(msg);
+      location.reload();
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Network error or server timeout.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send Invites';
+  }
+}
+
+// ── Filter + sort + paginate ─────────────────────────────────────────────────
+function filterEvents() {
+  const q      = document.getElementById('ev-search').value.toLowerCase();
+  const sort   = document.getElementById('ev-sort').value;
+  const status = document.getElementById('ev-status-filter').value;
+  const grid   = document.getElementById('events-grid');
+  const cards  = Array.from(grid.querySelectorAll('.event-card'));
+
+  // 1. Filter
+  let filtered = cards.filter(c => {
+    const name    = (c.dataset.name  || '').toLowerCase();
+    const venue   = (c.dataset.venue || '').toLowerCase();
+    const creator = (c.dataset.creator || '').toLowerCase(); 
+    const invites = parseInt(c.dataset.invites || '0');
+
+    const matchQ = !q || name.includes(q) || venue.includes(q) || creator.includes(q); 
+    
+    const matchS = status === 'all'
+      || (status === 'has-invites' && invites > 0)
+      || (status === 'no-invites'  && invites === 0);
+
+    return matchQ && matchS;
+  });
+
+  // 2. Sort
+  filtered.sort((a, b) => {
+    if (sort === 'name')     return (a.dataset.name || '').localeCompare(b.dataset.name || '');
+    if (sort === 'invites')  return parseInt(b.dataset.invites || 0) - parseInt(a.dataset.invites || 0);
+    if (sort === 'date-asc') return (a.dataset.date || '').localeCompare(b.dataset.date || '');
+    return (b.dataset.date || '').localeCompare(a.dataset.date || ''); 
+  });
+
+  // 3. Paginate
+  const totalPages = Math.ceil(filtered.length / evsPerPage) || 1;
+  if (currentEvPage > totalPages) currentEvPage = totalPages;
+
+  const start     = (currentEvPage - 1) * evsPerPage;
+  const paginated = filtered.slice(start, start + evsPerPage);
+
+  // 4. Render
+  cards.forEach(c => c.style.display = 'none');
+  paginated.forEach(c => { c.style.display = ''; grid.appendChild(c); });
+
+  document.getElementById('ev-count').textContent    = `${filtered.length} event${filtered.length !== 1 ? 's' : ''}`;
+  document.getElementById('ev-page-num').textContent = `Page ${currentEvPage} of ${totalPages}`;
+  document.getElementById('ev-prev').classList.toggle('disabled', currentEvPage === 1);
+  document.getElementById('ev-next').classList.toggle('disabled', currentEvPage === totalPages);
+}
+
+function changeEvPage(step) {
+  currentEvPage += step;
+  filterEvents();
+}
+
+document.addEventListener('DOMContentLoaded', filterEvents);
+
+function openTableManagerClick(e, eventId, eventName) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  document.getElementById('tm-event-id').value = eventId;
+  document.getElementById('tm-event-name').textContent = eventName;
+  loadTables(eventId);
+  openModal('modal-table-manager');
+}
+</script>
+{% endblock %}    

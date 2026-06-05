@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- ── SCANNER PAGE ────────────────────────────────────── -->
+      <div class="page" id="page-scanner">
+        <div class="section-header">
+          <div>
+            <div class="section-title">QR Code Scanner</div>
+            <div class="section-sub">Verify guest invitations at the event entrance</div>
+          </div>
+        </div>
+        <div style="background:rgba(255,193,7,0.08);border:0.5px solid rgba(255,193,7,0.25);
+            border-radius:8px;padding:10px 14px;margin-bottom:1rem;font-size:12px;color:#f1c40f;">
+  Scanning is only allowed on the event day.
+</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+          <div>
+            <div class="card">
+  <div id="qr-reader" style="width:100%; max-width:420px; margin:auto;"></div>
+
+  <div style="display:flex;gap:8px;justify-content:center;margin-top:1rem;flex-wrap:wrap;">
+    <button class="btn btn-gold btn-sm" onclick="startQrScanner()">Start Camera</button>
+    <button class="btn btn-outline btn-sm" onclick="stopQrScanner()">Stop Camera</button>
+  </div>
+</div>
+            <div style="margin-top:1rem;display:flex;gap:8px;">
+              <input class="form-input" id="manual-code"
+                     placeholder="Enter invite code  e.g. IV-2025-0031" style="flex:1;"
+                     onkeydown="if(event.key==='Enter')manualVerify()">
+              <button class="btn btn-gold" onclick="manualVerify()">Verify</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="card" id="scan-result" style="display:none;margin-bottom:1rem;"></div>
+            <div class="card">
+              <div class="section-title" style="font-size:14px;margin-bottom:1rem;">Recent Check-ins</div>
+              <div id="checkin-list">
+                {% if invites %}
+                  {% for inv in invites if inv.status == 'confirmed' %}
+                  {% if loop.index <= 8 %}
+                  <div class="invite-item">
+                    <div class="invite-avatar">{{ inv.name[:2]|upper }}</div>
+                    <div>
+                      <div class="invite-name">{{ inv.name }}</div>
+                      <div class="invite-phone">{{ inv.event.name }} · {{ inv.seats }} seat(s) ·
+                        <span style="color:var(--iv-success)">Checked in</span>
+                      </div>
+                    </div>
+                  </div>
+                  {% endif %}
+                  {% else %}
+                  <div style="color:var(--iv-muted);font-size:13px;text-align:center;padding:1rem;">No check-ins yet.</div>
+                  {% endfor %}
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- /page-scanner -->
+{% block scripts %}
+<script>
+  window.addEventListener("load", () => {
+    startQrScanner();
+  });
+</script>
+{% endblock %}
+
+
+{% endblock %}

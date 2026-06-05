@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IVACCESS — Your Invitation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    body {
+      background: var(--iv-bg);
+      background-image:
+        radial-gradient(circle at 1px 1px, rgba(201,168,76,0.05) 1px, transparent 0);
+      background-size: 28px 28px;
+      color: var(--iv-white);
+      font-family: 'Outfit', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .invite-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0));
+      background-color: var(--iv-dark2);
+      border: 0.5px solid rgba(201,168,76,0.22);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 16px 60px rgba(0,0,0,0.55);
+      max-width: 700px;
+      width: 100%;
+      overflow: hidden;
+      animation: fadeUp 0.4s var(--ease-out) both;
+    }
+
+    .banner-wrap {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(135deg, #1c1c1c, #2a2a2a);
+  overflow: hidden;
+  max-height: 420px;
+}
+
+.invite-banner {
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: contain;
+  display: block;
+}
+
+    .banner-overlay {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(to top, rgba(8,8,8,0.72), rgba(8,8,8,0.18) 40%, rgba(8,8,8,0.08));
+      pointer-events: none;
+    }
+
+    .invite-content {
+      padding: 2rem 1.5rem 2.25rem;
+    }
+
+    .invite-logo {
+      display: block;
+      margin: -3.2rem auto 1rem;
+      height: 58px;
+      position: relative;
+      z-index: 2;
+      background: rgba(10,10,10,0.82);
+      padding: 0.45rem 0.85rem;
+      border-radius: 999px;
+      border: 0.5px solid rgba(201,168,76,0.22);
+      filter: drop-shadow(0 0 10px rgba(201,168,76,0.22));
+      backdrop-filter: blur(10px);
+    }
+
+    .invite-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 30px;
+      line-height: 1.1;
+      color: var(--iv-gold);
+      text-align: center;
+      margin-bottom: 0.45rem;
+      font-weight: 600;
+    }
+
+    .invite-desc {
+      text-align: center;
+      color: var(--iv-muted);
+      font-size: 14px;
+      line-height: 1.6;
+      margin: 0 auto 1.75rem;
+      max-width: 560px;
+    }
+
+    .invite-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.9rem;
+      margin-top: 1rem;
+    }
+
+    .meta-item {
+      background: var(--iv-dark3);
+      border: 0.5px solid rgba(201,168,76,0.14);
+      border-radius: var(--radius-md);
+      padding: 0.95rem 1rem;
+      font-size: 13px;
+      color: var(--iv-off);
+    }
+
+    .meta-item span {
+      display: block;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--iv-gold);
+      margin-top: 6px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .divider {
+      margin: 1.8rem 0;
+      border-top: 0.5px solid rgba(201,168,76,0.1);
+    }
+
+    .rsvp-section,
+    .qr-section,
+    .wishes-section {
+      margin-top: 1.5rem;
+    }
+
+    .rsvp-section,
+    .qr-section {
+      text-align: center;
+    }
+
+    .rsvp-title {
+      font-family: 'Cormorant Garamond', serif;
+      color: var(--iv-gold);
+      font-size: 22px;
+      margin-bottom: 0.85rem;
+    }
+
+    .rsvp-btns {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .rsvp-btns .btn,
+    .wish-box .btn {
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.25s ease, opacity 0.25s ease;
+    }
+
+    .rsvp-btns .btn:hover,
+    .wish-box .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .qr-section {
+      display: none;
+    }
+
+    .qr-img {
+      background: #fff;
+      padding: 10px;
+      border-radius: var(--radius-md);
+      width: 180px;
+      max-width: 100%;
+      margin: 0 auto 1rem;
+      box-shadow: 0 8px 24px rgba(201,168,76,0.16);
+    }
+
+    .wish-box {
+      background: var(--iv-dark3);
+      padding: 1rem;
+      border-radius: var(--radius-md);
+      border: 0.5px solid rgba(201,168,76,0.15);
+    }
+
+    .wish-input {
+      width: 100%;
+      background: var(--iv-dark4);
+      border: 0.5px solid rgba(201,168,76,0.25);
+      border-radius: var(--radius-md);
+      color: var(--iv-white);
+      padding: 12px;
+      font-size: 13px;
+      margin-bottom: 10px;
+      resize: vertical;
+      min-height: 46px;
+      box-sizing: border-box;
+    }
+
+    textarea.wish-input {
+      min-height: 110px;
+    }
+
+    .wish-input::placeholder {
+      color: var(--iv-muted);
+    }
+
+    .gallery-card {
+      background: var(--iv-dark3);
+      border: 0.5px solid rgba(201,168,76,0.15);
+      border-radius: var(--radius-md);
+      padding: 0.9rem;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .gallery-item {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      border: 0.5px solid rgba(201,168,76,0.14);
+      background: #111;
+      aspect-ratio: 1 / 1;
+    }
+
+    .gallery-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.28s ease, filter 0.28s ease;
+    }
+
+    .gallery-item:hover img {
+      transform: scale(1.06);
+      filter: brightness(1.05);
+    }
+
+    .gallery-empty {
+      text-align: center;
+      color: var(--iv-muted);
+      font-size: 13px;
+      padding: 1rem 0.5rem;
+    }
+
+    .section-note {
+      text-align: center;
+      color: var(--iv-muted);
+      font-size: 12px;
+      margin-top: 0.35rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 1rem 0.75rem 2rem;
+      }
+
+      .banner-wrap { max-height: 280px; }
+  .invite-banner { max-height: 280px; }
+
+      .invite-content {
+        padding: 1.4rem 1rem 1.8rem;
+      }
+
+      .invite-logo {
+        height: 50px;
+        margin-top: -2.8rem;
+      }
+
+      .invite-title {
+        font-size: 26px;
+      }
+
+      .invite-meta {
+        grid-template-columns: 1fr;
+      }
+
+      .gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="invite-card">
+  <div class="banner-wrap">
+    <img
+  src="{{ url_for('static', filename=event.banner_image) if event.banner_image else url_for('static', filename='img/event_placeholder.jpg') }}"
+  class="invite-banner"
+  alt="Event banner">
+
+    <div class="banner-overlay"></div>
+  </div>
+
+  <div class="invite-content">
+    <img src="{{ url_for('static', filename='img/ivaccesslogo.png') }}" alt="IVACCESS Logo" class="invite-logo">
+
+    <div class="invite-title" id="ev-title">Loading…</div>
+    <div class="invite-desc" id="ev-desc">Please wait while your invitation loads.</div>
+
+    <div class="invite-meta">
+      <div class="meta-item">
+        Date & Time
+        <span id="ev-datetime">—</span>
+      </div>
+      <div class="meta-item">
+        Venue
+        <span id="ev-venue">—</span>
+      </div>
+      {% if invite and invite.table %}
+  <div class="meta-item">
+    Table Assignment
+    <span>{{ invite.table.name }}</span>
+  </div>
+  {% endif %}
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="rsvp-section" id="rsvp-sec">
+      <div class="rsvp-title">RSVP to Your Invitation</div>
+      <div class="rsvp-btns">
+        <button class="btn btn-gold" onclick="submitRsvp('accepted')">Accept</button>
+        <button class="btn btn-outline" onclick="submitRsvp('declined')">Decline</button>
+      </div>
+    </div>
+
+    <div class="qr-section" id="qr-sec">
+  <div class="rsvp-title">Your QR Code</div>
+  <img id="qr-img" class="qr-img" src="" alt="QR Code">
+  <div class="section-note">
+    Present this QR code at event entry.
+  </div>
+  
+  <!-- NEW: Add to Calendar Buttons -->
+  <div style="margin-top: 1.5rem; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
+    <button class="btn btn-outline" onclick="addToGoogleCalendar()">+ Google Calendar</button>
+    <button class="btn btn-outline" onclick="downloadICS()">+ Apple / Outlook (.ics)</button>
+  </div>
+</div>
+
+    <div class="wishes-section" id="wishes-sec" style="display:none;">
+      <div class="rsvp-title">Send Well Wishes</div>
+      <div class="wish-box">
+        <textarea id="wish-message" class="wish-input" placeholder="Write your message..."></textarea>
+        <input id="wish-name" class="wish-input" placeholder="Your name (optional)">
+        <button class="btn btn-gold" onclick="submitWish()">Send Wish</button>
+      </div>
+      <div id="wish-result" style="margin-top:0.75rem;font-size:13px;color:var(--iv-success);"></div>
+    </div>
+
+    <div class="wishes-section" id="gallery-sec" style="display:none;">
+      <div class="rsvp-title">Photo Gallery</div>
+      <div class="gallery-card">
+        <div class="gallery" id="gallery-wrap"></div>
+        <div class="gallery-empty" id="gallery-empty" style="display:none;">
+          No gallery images available yet.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const token = window.location.pathname.split('/').pop();
+  const inviteData = JSON.parse(sessionStorage.getItem('inviteData') || '{}');
+  const ev = inviteData.event || {};
+
+  document.getElementById('ev-title').textContent = ev.name || 'Event';
+  document.getElementById('ev-desc').textContent = ev.desc || '';
+  document.getElementById('ev-datetime').textContent =
+    [ev.date, ev.time].filter(Boolean).join(' · ') || '—';
+  document.getElementById('ev-venue').textContent = ev.venue || '—';
+
+  const bannerEl = document.getElementById('ev-banner');
+  if (ev.banner_image) {
+    bannerEl.src = `/static/${ev.banner_image}`;
+  }
+
+  if (ev.wishes_enabled) {
+    document.getElementById('wishes-sec').style.display = 'block';
+  }
+
+  if (ev.gallery_enabled) {
+    document.getElementById('gallery-sec').style.display = 'block';
+    loadGallery(inviteData.event_id);
+  }
+
+const params = new URLSearchParams(window.location.search);
+
+function getIdentifier() {
+  return (
+    inviteData.identifier ||
+    inviteData.email ||
+    inviteData.phone ||
+    inviteData.guest?.phone ||
+    params.get('identifier') ||
+    params.get('email') ||
+    params.get('phone') ||
+    ''
+  ).trim();
+}
+
+async function submitRsvp(status) {
+  const identifier = getIdentifier();
+
+  const res = await fetch('/rsvp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier, token, status })
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    alert(data.error || 'Something went wrong.');
+    return;
+  }
+
+  if (status === 'accepted') {
+    if (data.qr_url) {
+      document.getElementById('qr-img').src = data.qr_url;
+    }
+
+    document.getElementById('qr-sec').style.display = 'block';
+    document.getElementById('rsvp-sec').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('rsvp-sec').innerHTML =
+    `<div style="color:var(--iv-danger);">You have declined the invitation.</div>`;
+}
+
+  async function submitWish() {
+    const message = document.getElementById('wish-message').value.trim();
+    if (!message) return;
+
+    const author = document.getElementById('wish-name').value.trim() || 'Anonymous';
+
+    const res = await fetch('/wish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event_id: inviteData.event_id || 0,
+        message,
+        author_name: author
+      })
+    });
+
+    const data = await res.json();
+    document.getElementById('wish-result').textContent = data.message || 'Sent!';
+    document.getElementById('wish-message').value = '';
+  }
+
+  async function loadGallery(eventId) {
+    const wrap = document.getElementById('gallery-wrap');
+    const empty = document.getElementById('gallery-empty');
+
+    try {
+      const res = await fetch(`/api/gallery?event_id=${encodeURIComponent(eventId)}`);
+      const data = await res.json();
+      const items = data.items || [];
+
+      if (!items.length) {
+        wrap.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+      }
+
+      empty.style.display = 'none';
+      wrap.innerHTML = items.map(i => `
+        <div class="gallery-item">
+          <img src="${i.media_url}" alt="Event photo">
+        </div>
+      `).join('');
+    } catch (err) {
+      wrap.innerHTML = '';
+      empty.textContent = 'Unable to load gallery at the moment.';
+      empty.style.display = 'block';
+    }
+  }
+  function formatToCalDate(dateString, timeString) {
+  let d = new Date(`${dateString} ${timeString || ''}`);
+  if (isNaN(d.getTime())) {
+    d = new Date(); // Fallback to current date if parsing fails
+  }
+  
+  const pad = (n) => n.toString().padStart(2, '0');
+  const yr = d.getFullYear();
+  const mo = pad(d.getMonth() + 1);
+  const da = pad(d.getDate());
+  const hr = pad(d.getHours());
+  const mi = pad(d.getMinutes());
+  const se = pad(d.getSeconds());
+  
+  return `${yr}${mo}${da}T${hr}${mi}${se}`;
+}
+
+// Helper to get an end time (defaults to 2 hours after start)
+function getEndTimeFormatted(dateString, timeString) {
+  let d = new Date(`${dateString} ${timeString || ''}`);
+  if (isNaN(d.getTime())) d = new Date();
+  d.setHours(d.getHours() + 2); // Assume a 2-hour event duration
+  
+  const pad = (n) => n.toString().padStart(2, '0');
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
+function addToGoogleCalendar() {
+  const title = encodeURIComponent(ev.name || 'Event Invitation');
+  const desc = encodeURIComponent(ev.desc || '');
+  const location = encodeURIComponent(ev.venue || '');
+  
+  const start = formatToCalDate(ev.date, ev.time);
+  const end = getEndTimeFormatted(ev.date, ev.time);
+
+  const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${start}/${end}&details=${desc}&location=${location}`;
+  window.open(url, '_blank');
+}
+
+function downloadICS() {
+  const title = ev.name || 'Event Invitation';
+  const desc = ev.desc || '';
+  const location = ev.venue || '';
+  
+  const start = formatToCalDate(ev.date, ev.time);
+  const end = getEndTimeFormatted(ev.date, ev.time);
+
+  const icsData = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "BEGIN:VEVENT",
+    `DTSTART:${start}`,
+    `DTEND:${end}`,
+    `SUMMARY:${title}`,
+    `DESCRIPTION:${desc}`,
+    `LOCATION:${location}`,
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\n");
+
+  const blob = new Blob([icsData], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'event-invitation.ics';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+</script>
+
+</body>
+</html>

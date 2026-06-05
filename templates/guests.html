@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- ── GUESTS PAGE ─────────────────────────────────────── -->
+      <div class="page" id="page-guests">
+        <div class="section-header">
+          <div class="section-title">Guest Directory</div>
+          <button class="btn btn-gold" onclick="openModal('modal-add-guest')">+ Add Guest</button>
+        </div>
+        <div class="filter-bar">
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="color:var(--iv-muted);flex-shrink:0">
+    <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </svg>
+  <input class="filter-bar-search" id="guest-search"
+         placeholder="Search by name or phone…"
+         oninput="filterGuests()">
+  <div class="filter-bar-divider"></div>
+  <select class="filter-select" id="guest-status-filter" onchange="filterGuests()">
+    <option value="">All statuses</option>
+    <option value="pending">Pending</option>
+    <option value="accepted">Accepted</option>
+    <option value="confirmed">Confirmed</option>
+    <option value="declined">Declined</option>
+  </select>
+  <span class="filter-count" id="guest-count"></span>
+</div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>WhatsApp</th><th>Invites</th><th>Status</th><th>Last Active</th></tr>
+              </thead>
+              <tbody id="guests-tbody">
+                {% for g in guests %}
+                <tr data-name="{{ g.name|lower|e }}"
+    data-phone="{{ g.phone|e }}"
+    data-status="{{ g.status|lower }}">
+                  <td>{{ g.name }}</td>
+                  <td style="color:var(--iv-muted)">{{ g.phone }}</td>
+                  <td>{{ g.invite_count }}</td>
+                  <td><span class="pill {{ pill_class.get(g.status, 'pill-pending') }}">{{ g.status }}</span></td>
+                  <td style="color:var(--iv-muted)">{{ g.last_active.strftime('%d %b %Y') if g.last_active else '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" style="text-align:center;color:var(--iv-muted);padding:2rem;">No guests yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination-container">
+    <button class="page-link" id="inv-prev" onclick="changeInvPage(-1)">Previous</button>
+    <span class="page-info" id="inv-page-num">Page 1 of 1</span>
+    <button class="page-link" id="inv-next" onclick="changeInvPage(1)">Next</button>
+</div>
+        </div>
+      </div><!-- /page-guests --> 
+
+{% endblock %}
+{% block scripts %}
+<script>
+function filterGuests() {
+  const q      = document.getElementById('guest-search').value.toLowerCase();
+  const status = document.getElementById('guest-status-filter').value.toLowerCase();
+  const rows   = document.querySelectorAll('#guests-tbody tr[data-name]');
+  let visible  = 0;
+
+  rows.forEach(row => {
+    const matchQ = !q      || row.dataset.name.includes(q) || row.dataset.phone.includes(q);
+    const matchS = !status || row.dataset.status === status;
+    const show   = matchQ && matchS;
+    row.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+
+  document.getElementById('guest-count').textContent =
+    visible + ' of ' + rows.length + ' guest' + (rows.length !== 1 ? 's' : '');
+}
+document.addEventListener('DOMContentLoaded', filterGuests);
+</script>
+{% endblock %}

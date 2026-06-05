@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IVACCESS | Invitation Access</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: var(--iv-bg);
+      background-image:
+        radial-gradient(circle at 1px 1px, rgba(201,168,76,0.05) 1px, transparent 0);
+      background-size: 28px 28px;
+      padding: 1.5rem;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    .lock-card {
+      text-align: center;
+      padding: 3rem 2.5rem;
+      background: var(--iv-dark2);
+      border: 0.5px solid rgba(201,168,76,0.3);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 16px 60px rgba(0,0,0,0.55);
+      width: 100%;
+      max-width: 520px;
+      animation: fadeUp 0.4s var(--ease-out) both;
+    }
+
+    .lock-logo {
+      height: 64px;
+      margin-bottom: 1.5rem;
+      filter: drop-shadow(0 0 14px rgba(201,168,76,0.4));
+    }
+
+    .lock-event-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--iv-gold);
+      margin-bottom: 0.4rem;
+      line-height: 1.2;
+    }
+
+    .lock-title {
+      color: var(--iv-off);
+      font-size: 14px;
+      margin-bottom: 0.5rem;
+    }
+
+    .lock-sub {
+      color: var(--iv-muted);
+      font-size: 13px;
+      margin-bottom: 2rem;
+      line-height: 1.6;
+    }
+
+    .phone-wrap {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 1.25rem;
+      flex-direction: column;
+      text-align: left;
+    }
+
+    .phone-wrap label {
+      font-size: 12px;
+      color: var(--iv-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .phone-wrap input {
+      width: 100%;
+      font-size: 15px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--iv-dark3);
+      border: 0.5px solid rgba(201,168,76,0.25);
+      color: var(--iv-white);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .phone-wrap input:focus {
+      border-color: rgba(201,168,76,0.6);
+    }
+
+    .phone-wrap input::placeholder {
+      color: var(--iv-muted);
+    }
+
+    .btn-continue {
+      width: 100%;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: var(--radius-md);
+    }
+
+    .lock-hint {
+      color: var(--iv-muted);
+      font-size: 12px;
+      margin-top: 1rem;
+      line-height: 1.6;
+    }
+
+    #error-box {
+      display: none;
+      margin-top: 1rem;
+      padding: 12px 14px;
+      background: rgba(220, 53, 69, 0.1);
+      border: 0.5px solid rgba(220, 53, 69, 0.35);
+      border-radius: var(--radius-md);
+      color: #ff6b6b;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* Already accepted state */
+    .status-card {
+      display: none;
+      padding: 1.5rem;
+      border-radius: var(--radius-md);
+      margin-top: 1.5rem;
+      text-align: center;
+    }
+
+    .status-card.accepted {
+      background: rgba(46, 204, 113, 0.08);
+      border: 0.5px solid rgba(46, 204, 113, 0.3);
+    }
+
+    .status-card.declined {
+      background: rgba(220, 53, 69, 0.08);
+      border: 0.5px solid rgba(220, 53, 69, 0.3);
+    }
+
+    .status-icon {
+      font-size: 36px;
+      margin-bottom: 0.6rem;
+    }
+
+    .status-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    .status-card.accepted .status-title { color: #2ecc71; }
+    .status-card.declined .status-title { color: #ff6b6b; }
+
+    .status-msg {
+      font-size: 13px;
+      color: var(--iv-muted);
+    }
+
+    .qr-preview {
+      background: #fff;
+      padding: 10px;
+      border-radius: var(--radius-md);
+      width: 160px;
+      margin: 1rem auto 0.5rem;
+      box-shadow: 0 8px 24px rgba(201,168,76,0.16);
+    }
+
+    @media (max-width: 480px) {
+      .lock-card {
+        padding: 2.25rem 1.5rem;
+      }
+
+      .lock-event-name {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="lock-card">
+    <img src="{{ url_for('static', filename='img/ivaccesslogo.png') }}" class="lock-logo" alt="IVACCESS">
+
+    <div class="lock-event-name">{{ link.event.name }}</div>
+    <div class="lock-title">You've been invited</div>
+    <div class="lock-sub">Enter the phone number or email address your invitation was sent to.</div>
+
+    <div id="verify-form">
+      <div class="phone-wrap">
+        <label for="identifier">Phone Number or Email</label>
+        <input id="identifier" type="text" placeholder="e.g., +234... or guest@example.com" autocomplete="on">
+      </div>
+      <button class="btn btn-gold btn-continue" id="continue-btn"
+              onclick="verifyInvite('{{ link.url_token }}')">
+        Continue →
+      </button>
+      <div class="lock-hint">Your data is confidential and strictly used to retrieve your invitation.</div>
+      <div id="error-box"></div>
+    </div>
+
+    <div class="status-card accepted" id="status-accepted">
+      <div class="status-icon">✅</div>
+      <div class="status-title">You've already accepted</div>
+      <div class="status-msg">Here is your QR code for event entry.</div>
+      <img id="status-qr" class="qr-preview" src="" alt="QR Code">
+    </div>
+
+    <div class="status-card declined" id="status-declined">
+      <div class="status-icon">❌</div>
+      <div class="status-title">Invitation Declined</div>
+      <div class="status-msg">You previously declined this invitation. Please contact the host if this was a mistake.</div>
+    </div>
+  </div>
+
+  <script>
+    async function verifyInvite(token) {
+      const identifier = document.getElementById('identifier').value.trim();
+      const btn   = document.getElementById('continue-btn');
+      const errBox = document.getElementById('error-box');
+
+      errBox.style.display = 'none';
+      errBox.textContent   = '';
+
+      if (!identifier) {
+        errBox.textContent   = 'Please enter your phone number or email address.';
+        errBox.style.display = 'block';
+        return;
+      }
+
+      btn.disabled    = true;
+      btn.textContent = 'Verifying…';
+
+      try {
+        const res  = await fetch('/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, token })
+        });
+        const data = await res.json();
+
+        if (!data.valid) {
+          errBox.textContent   = data.message || 'Verification failed.';
+          errBox.style.display = 'block';
+          btn.disabled    = false;
+          btn.textContent = 'Continue →';
+          return;
+        }
+
+        // Already declined
+        if (data.current_status === 'declined') {
+          document.getElementById('verify-form').style.display   = 'none';
+          document.getElementById('status-declined').style.display = 'block';
+          return;
+        }
+
+        // Already accepted or confirmed — show QR directly
+        if (data.current_status === 'accepted' || data.current_status === 'confirmed') {
+          document.getElementById('verify-form').style.display   = 'none';
+          const acceptedCard = document.getElementById('status-accepted');
+          acceptedCard.style.display = 'block';
+          if (data.qr_url) {
+            document.getElementById('status-qr').src = data.qr_url;
+          }
+          return;
+        }
+
+        // Fresh — go to details page with identifier appended as context fallback query parameter
+        sessionStorage.setItem('inviteData', JSON.stringify(data));
+        location.href = '/invite/details/' + token + '?identifier=' + encodeURIComponent(identifier);
+
+      } catch (err) {
+        errBox.textContent   = 'Network error. Please try again.';
+        errBox.style.display = 'block';
+        btn.disabled    = false;
+        btn.textContent = 'Continue →';
+      }
+    }
+
+    // Allow Enter key to submit
+    document.getElementById('identifier').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') verifyInvite('{{ link.url_token }}');
+    });
+  </script>
+</body>
+</html>

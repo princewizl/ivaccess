@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+{% block content %}
+{% if current_user.role == 'admin' %}
+<div class="page" id="page-users">
+
+  <div class="section-header">
+    <div class="section-title">User Directory</div>
+    <button class="btn btn-gold" onclick="openModal('modal-add-user')">+ Add User</button>
+  </div>
+
+  <!-- Search / filter bar -->
+  <div class="card" style="padding:10px 14px;margin-bottom:1rem;display:flex;gap:10px;align-items:center;">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;color:var(--iv-muted)">
+      <circle cx="6.5" cy="6.5" r="5" stroke="currentColor" stroke-width="1.3"/>
+      <path d="M10.5 10.5l3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>
+    <input id="user-search" class="form-input"
+           style="border:none;background:transparent;padding:2px 0;font-size:13px;"
+           placeholder="Search by name, username or email…"
+           oninput="filterUsers(this.value)">
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table id="users-table">
+        <thead>
+          <tr>
+            <th>Full Name</th>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Plan</th>
+            <th>Invites Left</th>
+            <th>Status</th>
+            <th>Last Active</th>
+            <th style="width:48px;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          {% set sub = u.subscription %}
+          <tr class="user-row"
+              data-name="{{ u.full_name|lower }}"
+              data-username="{{ u.username|lower }}"
+              data-email="{{ u.email|lower }}">
+
+            <td>{{ u.full_name }}</td>
+            <td style="color:var(--iv-muted)">{{ u.username }}</td>
+            <td style="color:var(--iv-muted)">{{ u.email }}</td>
+
+            <td>
+              <span class="pill {% if u.role == 'admin' %}pill-confirmed{% else %}pill-sent{% endif %}">
+                {{ u.role }}
+              </span>
+            </td>
+
+            <td style="color:var(--iv-muted);font-size:12px;">
+              {% if sub and sub.plan %}
+                {{ sub.plan.name }}
+              {% else %}
+                <span style="opacity:.45;">—</span>
+              {% endif %}
+            </td>
+
+            <td style="font-size:12px;">
+              {% if sub %}
+                <span style="color:{% if sub.remaining_invites() > 5 %}var(--iv-success){% elif sub.remaining_invites() > 0 %}var(--iv-gold){% else %}var(--iv-danger){% endif %};">
+                  {{ sub.remaining_invites() }}
+                </span>
+                <span style="color:var(--iv-muted);"> / {{ sub.invite_credits_total }}</span>
+              {% else %}
+                <span style="opacity:.45;">—</span>
+              {% endif %}
+            </td>
+
+            <td>
+              <span class="pill {% if u.is_active %}pill-accepted{% else %}pill-declined{% endif %}">
+                {{ 'Active' if u.is_active else 'Inactive' }}
+              </span>
+            </td>
+
+            <td style="color:var(--iv-muted)">
+              {{ u.last_active.strftime('%d %b %Y %H:%M') if u.last_active else 'Never' }}
+            </td>
+
+            <td>
+              <button class="btn btn-ghost btn-sm"
+        style="padding:4px 10px;font-size:11px;"
+        onclick='openEditUser({
+            id:            {{ u.id|tojson }},
+            full_name:     {{ u.full_name|tojson }},
+            username:      {{ u.username|tojson }},
+            email:         {{ u.email|tojson }},
+            phone:         {{ (u.phone or "")|tojson }},
+            role:          {{ u.role|tojson }},
+            is_active:     {{ u.is_active|tojson }},
+            credits_total: {{ (sub.invite_credits_total if sub else none)|tojson }},
+            credits_used:  {{ (sub.invite_credits_used if sub else none)|tojson }},
+            extra_invites: {{ (sub.extra_invites_purchased if sub else none)|tojson }},
+            plan_id:       {{ (sub.plan_id if sub else none)|tojson }},
+            sub_status:    {{ (sub.status if sub else "active")|tojson }}
+        })'>
+  Edit
+</button>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" style="text-align:center;color:var(--iv-muted);padding:2rem;">
+              No users found.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- ================================================================
+     EDIT USER MODAL  (scoped to this page)
+================================================================ -->
+<div class="modal-overlay" id="modal-edit-user" style="display:none;"
+     onclick="if(event.target===this)closeEditUser()">
+  <div class="modal" style="max-width:560px;">
+
+    <div class="modal-header">
+      <div class="modal-title">Edit User</div>
+      <button class="btn btn-ghost" onclick="closeEditUser()">✕</button>
+    </div>
+
+    <input type="hidden" id="eu-id">
+
+    <div style="background:rgba(201,168,76,0.06);border:0.5px solid rgba(201,168,76,0.2);
+                border-radius:8px;padding:9px 13px;margin-bottom:1.25rem;
+                font-size:12px;color:var(--iv-muted);">
+      Leave password blank to keep the existing one. Only filled fields are updated.
+    </div>
+
+    <!-- ── Account Details ─────────────────────────────── -->
+    <div style="font-size:10px;letter-spacing:.09em;text-transform:uppercase;
+                color:var(--iv-gold);opacity:.7;margin-bottom:10px;">Account Details</div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-full-name">Full Name</label>
+        <input class="form-input" id="eu-full-name" type="text" placeholder="Full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-username">Username</label>
+        <input class="form-input" id="eu-username" type="text" placeholder="Username">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-email">Email</label>
+        <input class="form-input" id="eu-email" type="email" placeholder="Email address">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-phone">Phone</label>
+        <input class="form-input" id="eu-phone" type="text" placeholder="Phone number">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-role">Role</label>
+        <select class="form-input" id="eu-role">
+          <option value="client">Client</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-status">Status</label>
+        <select class="form-input" id="eu-status">
+          <option value="1">Active</option>
+          <option value="0">Inactive</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="eu-password">New Password</label>
+      <input class="form-input" id="eu-password" type="password"
+             placeholder="Leave blank to keep current password">
+    </div>
+
+    <!-- ── Invite Credits ──────────────────────────────── -->
+    <div style="font-size:10px;letter-spacing:.09em;text-transform:uppercase;
+                color:var(--iv-gold);opacity:.7;margin:1.25rem 0 10px;">Invite Credits</div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-credits-total">Total Credits</label>
+        <input class="form-input" id="eu-credits-total" type="number" min="0" placeholder="e.g. 50">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-credits-used">Credits Used</label>
+        <input class="form-input" id="eu-credits-used" type="number" min="0" placeholder="e.g. 10">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-extra-invites">Extra Invites Purchased</label>
+        <input class="form-input" id="eu-extra-invites" type="number" min="0" placeholder="e.g. 0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-sub-plan">Subscription Plan</label>
+        <select class="form-input" id="eu-sub-plan">
+          <option value="">— No Plan —</option>
+          {% for plan in subscription_plans %}
+          <option value="{{ plan.id }}">{{ plan.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="eu-sub-status">Subscription Status</label>
+      <select class="form-input" id="eu-sub-status">
+        <option value="active">Active</option>
+        <option value="expired">Expired</option>
+        <option value="suspended">Suspended</option>
+      </select>
+    </div>
+
+    <!-- ── Inline error banner ─────────────────────────── -->
+    <div id="eu-error"
+         style="display:none;background:rgba(231,76,60,0.1);border:0.5px solid rgba(231,76,60,0.35);
+                border-radius:8px;padding:9px 13px;font-size:12px;color:#e74c3c;margin-top:.75rem;">
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem;">
+      <button class="btn btn-outline" onclick="closeEditUser()">Cancel</button>
+      <button class="btn btn-gold" id="eu-save-btn" onclick="submitEditUser()">Save Changes</button>
+    </div>
+
+  </div>
+</div>
+<!-- /modal-edit-user -->
+
+{% endif %}
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+/* ─────────────────────────────────────────────
+   User search
+───────────────────────────────────────────── */
+function filterUsers(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('#users-table .user-row').forEach(function (row) {
+    var match = row.dataset.name.includes(q) ||
+                row.dataset.username.includes(q) ||
+                row.dataset.email.includes(q);
+    row.style.display = match ? '' : 'none';
+  });
+}
+
+/* ─────────────────────────────────────────────
+   Edit User modal
+───────────────────────────────────────────── */
+function openEditUser(data) {
+  var err = document.getElementById('eu-error');
+  err.style.display = 'none';
+  err.textContent   = '';
+
+  document.getElementById('eu-id').value            = data.id            || '';
+  document.getElementById('eu-full-name').value     = data.full_name     || '';
+  document.getElementById('eu-username').value      = data.username      || '';
+  document.getElementById('eu-email').value         = data.email         || '';
+  document.getElementById('eu-phone').value         = data.phone         || '';
+  document.getElementById('eu-role').value          = data.role          || 'client';
+  document.getElementById('eu-status').value        = data.is_active     ? '1' : '0';
+  document.getElementById('eu-password').value      = '';
+  document.getElementById('eu-credits-total').value = data.credits_total != null ? data.credits_total : '';
+  document.getElementById('eu-credits-used').value  = data.credits_used  != null ? data.credits_used  : '';
+  document.getElementById('eu-extra-invites').value = data.extra_invites != null ? data.extra_invites : '';
+  document.getElementById('eu-sub-plan').value      = data.plan_id       != null ? data.plan_id       : '';
+  document.getElementById('eu-sub-status').value    = data.sub_status    || 'active';
+
+  document.getElementById('eu-save-btn').disabled    = false;
+  document.getElementById('eu-save-btn').textContent = 'Save Changes';
+
+  document.getElementById('modal-edit-user').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeEditUser() {
+  document.getElementById('modal-edit-user').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+function submitEditUser() {
+  var id = document.getElementById('eu-id').value;
+  if (!id) return;
+
+  var btn = document.getElementById('eu-save-btn');
+  var err = document.getElementById('eu-error');
+  err.style.display = 'none';
+  btn.disabled      = true;
+  btn.textContent   = 'Saving…';
+
+  var payload = {
+    full_name:     document.getElementById('eu-full-name').value.trim(),
+    username:      document.getElementById('eu-username').value.trim(),
+    email:         document.getElementById('eu-email').value.trim(),
+    phone:         document.getElementById('eu-phone').value.trim(),
+    role:          document.getElementById('eu-role').value,
+    is_active:     document.getElementById('eu-status').value === '1',
+    password:      document.getElementById('eu-password').value,
+    credits_total: document.getElementById('eu-credits-total').value,
+    credits_used:  document.getElementById('eu-credits-used').value,
+    extra_invites: document.getElementById('eu-extra-invites').value,
+    plan_id:       document.getElementById('eu-sub-plan').value,
+    sub_status:    document.getElementById('eu-sub-status').value,
+  };
+
+  fetch('/api/users/' + id + '/edit', {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body:    JSON.stringify(payload),
+  })
+  .then(function (r) { return r.json(); })
+  .then(function (d) {
+    if (d.ok) {
+      closeEditUser();
+      location.reload();
+    } else {
+      err.textContent   = d.error || 'Save failed. Please try again.';
+      err.style.display = 'block';
+      btn.disabled      = false;
+      btn.textContent   = 'Save Changes';
+    }
+  })
+  .catch(function () {
+    err.textContent   = 'Network error. Please check your connection.';
+    err.style.display = 'block';
+    btn.disabled      = false;
+    btn.textContent   = 'Save Changes';
+  });
+}
+</script>
+{% endblock %}

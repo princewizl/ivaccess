@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% block content %}
+{% if current_user.role == 'admin' %}
+<div class="page" id="page-plans">
+
+  <div class="section-header">
+    <div class="section-title">Subscription Plans</div>
+    <button class="btn btn-gold" onclick="openNewPlanModal()">+ New Plan</button>
+  </div>
+  <div class="card" style="margin-bottom:16px;">
+  <div style="font-size:14px;font-weight:600;">Global Invite Price</div>
+  <div style="font-size:24px;font-weight:700;color:var(--iv-gold);">
+    ₦{{ '{:,.0f}'.format(invite_price) }}
+  </div>
+  <button class="btn btn-outline btn-sm" onclick="openInvitePriceModal()">
+    Edit Price
+  </button>
+</div>
+
+  <!-- ── Plans grid ── -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-bottom:2rem;">
+    {% for plan in plans %}
+    <div class="card" style="position:relative;{% if not plan.is_active %}opacity:.5;{% endif %}">
+
+      <!-- Active / Inactive badge -->
+      <div style="position:absolute;top:12px;right:12px;">
+        <span class="pill {% if plan.is_active %}pill-accepted{% else %}pill-declined{% endif %}"
+              style="font-size:10px;">
+          {{ 'Active' if plan.is_active else 'Inactive' }}
+        </span>
+      </div>
+
+      <div style="font-size:15px;font-weight:600;color:var(--iv-fg);margin-bottom:2px;padding-right:70px;">
+        {{ plan.name }}
+      </div>
+      <div style="font-size:10px;color:var(--iv-muted);letter-spacing:.06em;margin-bottom:.75rem;">
+        {{ plan.code }}
+      </div>
+
+      <div style="font-size:24px;font-weight:700;color:var(--iv-gold);margin-bottom:1rem;">
+        {% if plan.price == 0 %}Free{% else %}₦{{ '{:,.0f}'.format(plan.price) }}{% endif %}
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;margin-bottom:1rem;">
+        <div style="background:rgba(255,255,255,.04);border-radius:6px;padding:8px 10px;">
+          <div style="color:var(--iv-muted);font-size:10px;margin-bottom:2px;">Invite Limit</div>
+          <div style="color:var(--iv-fg);font-weight:600;">{{ plan.invite_limit }}</div>
+        </div>
+        <div style="background:rgba(255,255,255,.04);border-radius:6px;padding:8px 10px;">
+          <div style="color:var(--iv-muted);font-size:10px;margin-bottom:2px;">Subscribers</div>
+          <div style="color:var(--iv-fg);font-weight:600;">{{ plan.subscribers|default(0) }}</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;">
+        {% for flag, label in [('can_well_wishes','Well Wishes'),('can_gallery','Gallery'),('can_cohosts','Co-hosts'),('can_table_management','Tables')] %}
+        <span style="font-size:11px;padding:3px 8px;border-radius:20px;
+              background:{% if plan[flag] %}rgba(46,204,113,0.1){% else %}rgba(255,255,255,0.04){% endif %};
+              border:0.5px solid {% if plan[flag] %}rgba(46,204,113,0.3){% else %}rgba(255,255,255,0.08){% endif %};
+              color:{% if plan[flag] %}var(--iv-success){% else %}var(--iv-muted){% endif %};">
+          {{ label }}
+        </span>
+        {% endfor %}
+      </div>
+
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-outline" style="flex:1;font-size:12px;"
+        onclick='openEditPlan({
+          id:                 {{ plan.id|tojson }},
+          code:               {{ plan.code|tojson }},
+          name:               {{ plan.name|tojson }},
+          invite_limit:       {{ (plan.invite_limit or 0)|tojson }},
+          can_well_wishes:    {{ plan.can_well_wishes|tojson }},
+          can_gallery:        {{ plan.can_gallery|tojson }},
+          can_cohosts:        {{ plan.can_cohosts|tojson }},
+          can_table_management: {{ plan.can_table_management|tojson }},
+          price:              {{ (plan.price or 0)|tojson }},
+          is_active:          {{ plan.is_active|tojson }}
+        })'>
+  Edit
+</button>
+        <button class="btn btn-ghost" style="flex:1;font-size:12px;"
+                onclick="togglePlan({{ plan.id }}, {{ 'false' if plan.is_active else 'true' }})">
+          {{ 'Deactivate' if plan.is_active else 'Activate' }}
+        </button>
+      </div>
+    </div>
+    {% else %}
+    <div style="color:var(--iv-muted);font-size:13px;grid-column:1/-1;padding:2rem 0;">
+      No plans yet. Create your first plan above.
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ── Plan Requests (users who asked for plan changes) ── -->
+  {% if plan_requests %}
+  <div class="section-sub" style="margin-bottom:1rem;">Pending Plan Change Requests</div>
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>User</th><th>Requested Plan</th><th>Submitted</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for req in plan_requests %}
+          <tr>
+            <td>{{ req.user.full_name }}</td>
+            <td style="color:var(--iv-gold);">{{ req.plan.name }}</td>
+            <td style="color:var(--iv-muted);font-size:12px;">{{ req.created_at.strftime('%d %b %Y %H:%M') }}</td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-gold btn-sm" onclick="approvePlanRequest({{ req.id }})">Approve</button>
+                <button class="btn btn-outline btn-sm" onclick="declinePlanRequest({{ req.id }})">Decline</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+<div class="modal-overlay" id="modal-invite-price" style="display:none;">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <div class="modal-title">Edit Global Invite Price</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-invite-price')">✕</button>
+    </div>
+    <form action="{{ url_for('dashboard.update_invite_price') }}" method="POST">
+
+    <div class="form-group">
+      <label class="form-label" for="gp-price">Invite Price (₦)</label>
+      <input class="form-input" id="gp-price" type="number" min="0" step="1" name="price">
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="closeModal('modal-invite-price')">Cancel</button>
+      <button class="btn btn-gold" type="submit">Save</button>
+    </div>
+    </form>
+  </div>
+</div>
+<!-- ── Edit / Create Plan Modal ── -->
+<div class="modal-overlay" id="modal-plan-form" style="display:none;">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="plan-modal-title">New Plan</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-plan-form')">✕</button>
+    </div>
+
+    <input type="hidden" id="pf-id">
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="pf-name">Plan Name</label>
+        <input class="form-input" id="pf-name" placeholder="e.g. Elite">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pf-code">Code (unique)</label>
+        <input class="form-input" id="pf-code" placeholder="e.g. elite" style="text-transform:lowercase;">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="pf-price">Price (₦)</label>
+        <input class="form-input" id="pf-price" type="number" min="0" step="100" placeholder="0 = Free">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pf-limit">Invite Limit</label>
+        <input class="form-input" id="pf-limit" type="number" min="1" placeholder="e.g. 50">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Features</label>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--iv-off);">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="pf-wishes"> Enable Well Wishes
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="pf-gallery"> Enable Photo Gallery
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="pf-cohosts"> Enable Co-hosts
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="pf-tables"> Enable Table Management
+        </label>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="pf-active">Status</label>
+      <select class="form-input" id="pf-active">
+        <option value="1">Active</option>
+        <option value="0">Inactive</option>
+      </select>
+    </div>
+
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem;">
+      <button class="btn btn-outline" onclick="closeModal('modal-plan-form')">Cancel</button>
+      <button class="btn btn-gold" onclick="submitPlanForm()">Save Plan</button>
+    </div>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openNewPlanModal() {
+  document.getElementById('pf-id').value      = '';
+  document.getElementById('pf-name').value    = '';
+  document.getElementById('pf-code').value    = '';
+  document.getElementById('pf-price').value   = '';
+  document.getElementById('pf-limit').value   = '';
+  document.getElementById('pf-wishes').checked  = false;
+  document.getElementById('pf-gallery').checked = false;
+  document.getElementById('pf-cohosts').checked = false;
+  document.getElementById('pf-tables').checked = false;
+  document.getElementById('pf-active').value  = '1';
+  document.getElementById('plan-modal-title').textContent = 'New Plan';
+  openModal('modal-plan-form');
+}
+
+function openEditPlan(d) {
+  document.getElementById('pf-id').value      = d.id;
+  document.getElementById('pf-name').value    = d.name;
+  document.getElementById('pf-code').value    = d.code;
+  document.getElementById('pf-price').value   = d.price;
+  document.getElementById('pf-limit').value   = d.invite_limit;
+  document.getElementById('pf-wishes').checked  = d.can_well_wishes;
+  document.getElementById('pf-gallery').checked = d.can_gallery;
+  document.getElementById('pf-cohosts').checked = d.can_cohosts;
+  document.getElementById('pf-tables').checked = d.can_table_management;
+  document.getElementById('pf-active').value  = d.is_active ? '1' : '0';
+  document.getElementById('plan-modal-title').textContent = 'Edit Plan';
+  openModal('modal-plan-form');
+}
+
+function submitPlanForm() {
+  const id = document.getElementById('pf-id').value;
+  const payload = {
+    name:                 document.getElementById('pf-name').value.trim(),
+    code:                 document.getElementById('pf-code').value.trim().toLowerCase(),
+    price:                parseFloat(document.getElementById('pf-price').value) || 0,
+    invite_limit:         parseInt(document.getElementById('pf-limit').value) || 10,
+    can_well_wishes:      document.getElementById('pf-wishes').checked,
+    can_gallery:          document.getElementById('pf-gallery').checked,
+    can_cohosts:          document.getElementById('pf-cohosts').checked,
+    can_table_management: document.getElementById('pf-tables').checked,
+    is_active:            document.getElementById('pf-active').value === '1',
+  };
+  if (!payload.name || !payload.code) {
+    alert('Plan name and code are required.');
+    return;
+  }
+  const url = id ? `/api/plans/${id}/edit` : '/api/plans/create';
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.ok) { closeModal('modal-plan-form'); location.reload(); }
+    else alert(d.error || 'Save failed');
+  })
+  .catch(() => alert('Network error'));
+}
+
+function togglePlan(id, active) {
+  fetch(`/api/plans/${id}/edit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ is_active: active }),
+  })
+  .then(r => r.json())
+  .then(d => { if (d.ok) location.reload(); else alert(d.error); })
+  .catch(() => alert('Network error'));
+}
+
+function approvePlanRequest(reqId) {
+  fetch(`/api/plan-requests/${reqId}/approve`, { method: 'POST' })
+    .then(r => r.json())
+    .then(d => { if (d.ok) location.reload(); else alert(d.error); });
+}
+
+function declinePlanRequest(reqId) {
+  fetch(`/api/plan-requests/${reqId}/decline`, { method: 'POST' })
+    .then(r => r.json())
+    .then(d => { if (d.ok) location.reload(); else alert(d.error); });
+}
+function openInvitePriceModal() {
+  document.getElementById('gp-price').value = {{ invite_price|tojson }};
+  openModal('modal-invite-price');
+}
+
+function saveInvitePrice() {
+  const price = parseInt(document.getElementById('gp-price').value || '0', 10);
+
+  fetch('/api/settings/invite-price', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ invite_price: price })
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.ok) location.reload();
+    else alert(d.error || 'Could not save price');
+  })
+  .catch(() => alert('Network error'));
+}
+</script>
+{% endblock %}

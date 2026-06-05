@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <!-- FIX #10: CSRF meta tag so fetch() POST calls can read the token -->
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <title>IVACCESS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</head>
+<body>
+
+<!-- FLASH MESSAGES -->
+<div id="flash-container"></div>
+
+<!-- FIX #3 / #11: Real overlay div — clickable to close, visible on mobile -->
+
+
+<div id="app">
+
+  <!-- ================================================================
+       TOPBAR
+  ================================================================ -->
+  <div class="topbar">
+    <button class="mobile-menu-btn" onclick="openMobileMenu()" aria-label="Open menu">
+      <svg viewBox="0 0 20 20" width="22" height="22" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="3" y1="5"  x2="17" y2="5"/>
+        <line x1="3" y1="10" x2="17" y2="10"/>
+        <line x1="3" y1="15" x2="17" y2="15"/>
+      </svg>
+    </button>
+
+    <div class="topbar-logo">
+      <img src="{{ url_for('static', filename='img/ivaccesslogo.png') }}"
+           alt="IVACCESS" class="topbar-logo-img">
+    </div>
+
+    <!-- FIX #6: active class set by JS based on current URL -->
+    <div class="topbar-nav" id="topbar-nav">
+      <a href="{{ url_for('dashboard.index') }}">
+        <button class="nav-btn" data-path="{{ url_for('dashboard.index') }}">Dashboard</button>
+      </a>
+      <a href="{{ url_for('dashboard.events_page') }}">
+        <button class="nav-btn" data-path="{{ url_for('dashboard.events_page') }}">Events</button>
+      </a>
+      <a href="{{ url_for('dashboard.invites_page') }}">
+        <button class="nav-btn" data-path="{{ url_for('dashboard.invites_page') }}">Invites</button>
+      </a>
+      <a href="{{ url_for('dashboard.scanner_page') }}">
+        <button class="nav-btn" data-path="{{ url_for('dashboard.scanner_page') }}">Scanner</button>
+      </a>
+    </div>
+
+    <div class="topbar-right">
+      <button type="button" class="btn btn-gold btn-sm"
+              onclick="openModal('modal-create-event')">+ New Event</button>
+      {% if current_user.role == 'admin' %}
+      <button type="button" class="btn btn-gold btn-sm"
+              onclick="openModal('modal-add-user')">+ Add User</button>
+      {% endif %}
+      <!-- FIX #12: aria-label for screen readers; tooltip via CSS on desktop -->
+      <div class="avatar" aria-label="{{ current_user.full_name }}" data-tooltip="{{ current_user.full_name }}">
+        {{ current_user.full_name[:2]|upper if current_user.is_authenticated else 'AD' }}
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       LAYOUT
+  ================================================================ -->
+  <div class="layout">
+
+    <!-- SIDEBAR — FIX #5: active class set by JS; FIX #7: last-child via CSS class -->
+    <div class="sidebar" id="sidebar">
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">Main</div>
+
+        <a href="{{ url_for('dashboard.index') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.index') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <rect x="1" y="1" width="6" height="6" rx="1.5" fill="currentColor" opacity="0.7"/>
+              <rect x="9" y="1" width="6" height="6" rx="1.5" fill="currentColor"/>
+              <rect x="1" y="9" width="6" height="6" rx="1.5" fill="currentColor"/>
+              <rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor" opacity="0.7"/>
+            </svg>
+            Dashboard
+          </div>
+        </a>
+
+        <a href="{{ url_for('dashboard.events_page') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.events_page') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <rect x="1" y="3" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.2"/>
+              <path d="M5 1v4M11 1v4M1 7h14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+            Events
+            <!-- FIX #1: default filter prevents crash on pages that don't pass badge_events -->
+            <span class="badge">{{ badge_events | default(0) }}</span>
+          </div>
+        </a>
+
+        <a href="{{ url_for('dashboard.invites_page') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.invites_page') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <path d="M14 4H2a1 1 0 00-1 1v7a1 1 0 001 1h12a1 1 0 001-1V5a1 1 0 00-1-1z"
+                    stroke="currentColor" stroke-width="1.2"/>
+              <path d="M1 5l7 5 7-5" stroke="currentColor" stroke-width="1.2"/>
+            </svg>
+            Invitations
+            {% if badge_invites | default(0) %}
+              <span class="badge green">{{ badge_invites }}</span>
+            {% endif %}
+          </div>
+        </a>
+
+        <a href="{{ url_for('dashboard.scanner_page') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.scanner_page') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <rect x="1"  y="1"  width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/>
+              <rect x="10" y="1"  width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/>
+              <rect x="1"  y="10" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/>
+              <path d="M10 10h5M10 13h2M13 13v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+            Scanner
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">Manage</div>
+
+        <a href="{{ url_for('dashboard.guests_page') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.guests_page') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <circle cx="6" cy="5" r="3" stroke="currentColor" stroke-width="1.2"/>
+              <path d="M1 14c0-3 2.5-5 5-5s5 2 5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M11 8a2.5 2.5 0 100-5M15 14c0-2-1.5-3.5-4-4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+            Guests
+          </div>
+        </a>
+
+        {% if current_user.role == 'admin' %}
+        <a href="{{ url_for('dashboard.users_page') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.users_page') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <circle cx="6" cy="5" r="3" stroke="currentColor" stroke-width="1.2"/>
+              <path d="M1 14c0-3 2.5-5 5-5s5 2 5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M11 8a2.5 2.5 0 100-5M15 14c0-2-1.5-3.5-4-4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+            Users
+          </div>
+        </a>
+        {% endif %}
+
+        <a href="{{ url_for('dashboard.reports_page') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.reports_page') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <path d="M2 12V4l4 3 3-4 5 6" stroke="currentColor" stroke-width="1.2"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Reports
+          </div>
+        </a>
+
+        <a href="{{ url_for('dashboard.packages_page') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.packages_page') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <path d="M2 5l6-3 6 3v6l-6 3-6-3V5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+              <path d="M8 2v12M2 5l6 3 6-3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+            Packages &amp; Add-ons
+          </div>
+        </a>
+
+        {% if current_user.role == 'admin' %}
+        <a href="{{ url_for('dashboard.plans_page') }}">
+          <div class="sidebar-item" data-path="{{ url_for('dashboard.plans_page') }}">
+            <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+              <rect x="1" y="3" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.2"/>
+              <path d="M4 7h8M4 10h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+            Subscription Plans
+          </div>
+        </a>
+        {% endif %}
+      </div>
+
+      <!-- FIX #7: use class instead of conflicting inline + CSS last-child rule -->
+      <div class="sidebar-section sidebar-footer">
+
+  <!-- Profile — all users -->
+  <a href="{{ url_for('dashboard.profile_page') }}" style="text-decoration:none;">
+    <div class="sidebar-item" data-path="{{ url_for('dashboard.profile_page') }}">
+      <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M2 14c0-3.3 2.7-5.5 6-5.5S14 10.7 14 14"
+              stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      Profile
+    </div>
+  </a>
+
+  <a href="{{ url_for('auth.logout') }}" style="text-decoration:none;">
+    <div class="sidebar-item sidebar-item--logout">
+      <svg class="sidebar-icon" viewBox="0 0 16 16" fill="none">
+        <path d="M6 14H3a1 1 0 01-1-1V3a1 1 0 011-1h3M10 11l3-3-3-3M13 8H6"
+              stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Log Out
+    </div>
+  </a>
+</div>
+    </div><!-- /sidebar -->
+
+    <!-- Mobile slide-in menu — FIX #7: removed switchPage() calls -->
+    <!-- Mobile slide-in menu -->
+<div id="mobile-menu" class="mobile-menu" onclick="event.stopPropagation()">
+  <div class="mobile-menu-content">
+    <button class="mobile-menu-close" onclick="closeMobileMenu()" aria-label="Close menu">✕</button>
+    <div class="mobile-logo">
+      <img src="{{ url_for('static', filename='img/ivaccesslogo.png') }}" alt="IVACCESS">
+    </div>
+    <div class="mobile-nav">
+      <!-- REMOVED <button> tags from inside <a> tags -->
+      <a href="{{ url_for('dashboard.index') }}" class="mobile-link">Dashboard</a>
+      <a href="{{ url_for('dashboard.events_page') }}" class="mobile-link">Events</a>
+      <a href="{{ url_for('dashboard.invites_page') }}" class="mobile-link">Invitations</a>
+      <a href="{{ url_for('dashboard.scanner_page') }}" class="mobile-link">Scanner</a>
+      <a href="{{ url_for('dashboard.guests_page') }}" class="mobile-link">Guests</a>
+      
+      {% if current_user.role == 'admin' %}
+      <a href="{{ url_for('dashboard.users_page') }}" class="mobile-link">Users</a>
+      {% endif %}
+      
+      <a href="{{ url_for('dashboard.reports_page') }}" class="mobile-link">Reports</a>
+      <a href="{{ url_for('dashboard.packages_page') }}" class="mobile-link">Packages &amp; Add-ons</a>
+      
+      {% if current_user.role == 'admin' %}
+      <a href="{{ url_for('dashboard.plans_page') }}" class="mobile-link">Subscription Plans</a>
+      {% endif %}
+      
+      <div class="mobile-nav-divider"></div>
+      
+      <a href="{{ url_for('auth.logout') }}" class="mobile-link mobile-nav-logout">Log Out</a>
+    </div>
+  </div>
+</div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main">
+      {% block content %}{% endblock %}
+    </div>
+
+  </div><!-- /layout -->
+</div><!-- /app -->
+
+
+<!-- ==================================================================
+     MODALS
+================================================================== -->
+
+<!-- Add Co-host -->
+<div class="modal-overlay" id="modal-add-cohost" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-add-cohost')">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Co-host</div>
+      <button type="button" class="btn btn-ghost" onclick="closeModal('modal-add-cohost')">✕</button>
+    </div>
+
+    <form id="form-add-cohost" method="POST">
+      <input type="hidden" id="co-event-id" name="event_id">
+
+      <div class="form-group">
+        <label class="form-label">Adding co-host for: <strong id="co-event-name" style="color:var(--iv-gold);"></strong></label>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="co-fullname">Full Name (optional)</label>
+        <input class="form-input" id="co-fullname" name="full_name" placeholder="Co-host full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="co-email">Email <span style="color:var(--iv-gold)">*</span></label>
+        <input class="form-input" id="co-email" name="email" type="email" placeholder="cohost@example.com" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="co-phone">Email <span style="color:var(--iv-gold)">*</span></label>
+        <input class="form-input" id="co-phone" name="phone" type="text" placeholder="+2348000...." required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Permissions</label>
+        <div class="checkbox-list">
+          <label class="checkbox-item">
+            <input type="checkbox" name="can_send_invites" id="co-send-invites"> Can send invites
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" name="can_scan" id="co-scan"> Can scan
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" name="can_view_guest_list" id="co-view-guests"> Can view guest list
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" name="can_download_event_report" id="co-download-event"> Can download event report
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" name="can_download_all_reports" id="co-download-all"> Can download all reports
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" name="can_edit_event" id="co-edit-event"> Can edit event
+          </label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-add-cohost')">Cancel</button>
+        <button type="submit" class="btn btn-gold">Save Co-host</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create Event -->
+<div class="modal-overlay" id="modal-create-event" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-create-event')">
+  <div class="modal">
+    <form method="POST" action="{{ url_for('events.create_event') }}" enctype="multipart/form-data">
+      <div class="modal-header">
+        <div class="modal-title">Create New Event</div>
+        <button type="button" class="btn btn-ghost" onclick="closeModal('modal-create-event')">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ev-name">Event Name</label>
+        <input class="form-input" id="ev-name" name="name" placeholder="e.g. Annual Gala 2025" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="ev-date">Date</label>
+          <input class="form-input" id="ev-date" name="date" type="date" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ev-time">Time</label>
+          <input class="form-input" id="ev-time" name="time" type="time">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="ev-venue">Venue</label>
+          <input class="form-input" id="ev-venue" name="venue" placeholder="Venue name or address" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ev-cap">Total Capacity</label>
+          <input class="form-input" id="ev-cap" name="capacity" type="number" placeholder="e.g. 150" min="1">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ev-seats">Max Seats per Invite</label>
+        <input class="form-input" id="ev-seats" name="seats" type="number" placeholder="e.g. 4" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ev-desc">Description</label>
+        <textarea class="form-input" id="ev-desc" name="description" rows="5" placeholder="Brief event description…"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="ev-banner">Banner Image</label>
+          <input class="form-input" id="ev-banner" name="banner_image" type="file" accept="image/*">
+        </div>
+        {% if current_user.subscription 
+      and current_user.subscription.plan 
+      and current_user.subscription.plan.can_gallery %}
+        <div class="form-group">
+          <label class="form-label" for="ev-gallery">Gallery Images</label>
+          <input class="form-input" id="ev-gallery" name="gallery_images" type="file" accept="image/*" multiple>
+        </div>
+        {% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label">Options</label>
+        <div class="checkbox-list">
+          <label class="checkbox-item">
+            <input type="checkbox" name="enable_rsvp" checked> Enable RSVP via Web Link
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" name="enable_qr" checked> Generate QR codes upon acceptance
+          </label>
+          {% if current_user.subscription 
+      and current_user.subscription.plan
+      and current_user.subscription.plan.can_well_wishes %}
+          <label class="checkbox-item">
+            <input type="checkbox" name="enable_wishes"> Enable Well Wishes section
+          </label>
+          {% endif %}
+          {% if current_user.subscription 
+      and current_user.subscription.plan 
+      and current_user.subscription.plan.can_gallery %}
+          <label class="checkbox-item">
+            <input type="checkbox" name="enable_gallery"> Enable Photo Gallery
+          </label>
+          {% endif %}
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-create-event')">Cancel</button>
+        <button type="submit" class="btn btn-gold">Create Event</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-guest" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-add-guest')">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Guest &amp; Send Invite</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-guest')">✕</button>
+    </div>
+
+    <div class="info-banner info-banner--gold">
+      You have <strong>{{ remaining_invites | default(0) }}</strong> invite credit(s) remaining.
+    </div>
+    <br>
+
+    <div class="form-group">
+      <label class="form-label" for="g-event">Select Event</label>
+      <select class="form-input" id="g-event">
+        <option value="">— Select Event —</option>
+        {% for ev in events | default([]) %}
+        <option value="{{ ev.id }}">{{ ev.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="g-name">Guest Name</label>
+        <input class="form-input" id="g-name" placeholder="Full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="g-seats">Seats Allocated</label>
+        <input class="form-input" id="g-seats" type="number" min="1" placeholder="Number of seats">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Send Invitation Via</label>
+      <div style="display: flex; gap: 20px; align-items: center; margin-top: 5px;">
+        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+          <input type="checkbox" id="g-send-wa" onchange="toggleGuestModalFields()">
+          <span>WhatsApp</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+          <input type="checkbox" id="g-send-email" onchange="toggleGuestModalFields()">
+          <span>Email</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-group" id="g-wa-wrapper" style="display:none;">
+      <label class="form-label">WhatsApp Number</label>
+      <div class="phone-row">
+        <select class="form-input phone-code" id="g-country-code">
+          <option value="+234" selected>🇳🇬 +234</option>
+          <option value="+1">🇺🇸 +1</option>
+          <option value="+44">🇬🇧 +44</option>
+          <option value="+971">🇦🇪 +971</option>
+          <option value="+233">🇬🇭 +233</option>
+          <option value="+27">🇿🇦 +27</option>
+          <option value="+254">🇰🇪 +254</option>
+          <option value="+91">🇮🇳 +91</option>
+          <option value="+61">🇦🇺 +61</option>
+          <option value="+49">🇩🇪 +49</option>
+          <option value="+33">🇫🇷 +33</option>
+        </select>
+        <input class="form-input" id="g-phone" name="phone" type="tel" placeholder="8012345678">
+      </div>
+      <small class="form-hint">Enter number without leading zero</small>
+    </div>
+
+    <div class="form-group" id="g-email-wrapper" style="display: none;">
+      <label class="form-label" for="g-email">Email Address</label>
+      <input class="form-input" id="g-email" name="email" type="email" placeholder="guest@example.com">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-add-guest')">Cancel</button>
+      <button class="btn btn-outline" id="send-invite-btn"
+  disabled
+  onclick="submitAddGuest()">
+  Select a Delivery Method
+</button>
+    </div>
+  </div>
+</div>
+
+<!-- Buy Invites -->
+<div class="modal-overlay" id="modal-buy-invites" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-buy-invites')">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-header">
+      <div class="modal-title">Purchase Invite Add-on</div>
+      <button type="button" class="btn btn-ghost" onclick="closeModal('modal-buy-invites')">✕</button>
+    </div>
+    <div class="info-banner info-banner--gold" style="margin-bottom:1.25rem;">
+      Current balance: <strong>{{ remaining_invites | default(0) }}</strong> invites
+    </div>
+    <div style="display:grid;gap:10px;">
+      <button class="btn btn-outline addon-btn" onclick="purchaseAddon(10)">
+        <span class="addon-qty">10</span><span class="addon-label">Starter Pack</span>
+      </button>
+      <button class="btn btn-outline addon-btn" onclick="purchaseAddon(25)">
+        <span class="addon-qty">25</span><span class="addon-label">Growth Pack</span>
+      </button>
+      <button class="btn btn-outline addon-btn" onclick="purchaseAddon(50)">
+        <span class="addon-qty">50</span><span class="addon-label">Power Pack</span>
+      </button>
+      <button class="btn btn-outline addon-btn" onclick="purchaseAddon(100)">
+        <span class="addon-qty">100</span><span class="addon-label">Elite Pack</span>
+      </button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-gold" style="width:100%;" onclick="closeModal('modal-buy-invites')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add User (admin only) -->
+{% if current_user.role == 'admin' %}
+<div class="modal-overlay" id="modal-add-user" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-add-user')">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add New User</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-add-user')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="u-full-name">Full Name</label>
+        <input class="form-input" id="u-full-name" type="text" placeholder="Enter full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="u-username">Username</label>
+        <input class="form-input" id="u-username" type="text" placeholder="Enter username">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="u-email">Email</label>
+      <input class="form-input" id="u-email" type="email" placeholder="Enter email address">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="u-password">Password</label>
+      <input class="form-input" id="u-password" type="password" placeholder="Min. 10 characters">
+    </div>
+    <div class="form-group">
+  <label class="form-label">WhatsApp Number</label>
+  <div class="phone-row">
+    <select class="form-input phone-code" id="u-country-code">
+      <option value="+234" selected>🇳🇬 +234</option>
+      <option value="+1">🇺🇸 +1</option>
+      </select>
+    <input class="form-input" id="u-phone" type="tel" placeholder="8012345678">
+  </div>
+  <small class="form-hint">Enter number without leading zero</small>
+</div>
+    <div class="form-group">
+      <label class="form-label" for="u-role">Role</label>
+      <select class="form-input" id="u-role">
+        <option value="">Select role</option>
+        <option value="client">Client</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div id="au-error" style="display:none;"
+         class="info-banner info-banner--danger"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" onclick="closeModal('modal-add-user')">Cancel</button>
+      <button type="button" class="btn btn-gold" id="au-save-btn" onclick="submitAddUser()">Add User</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit User (admin only) — FIX #4: subscription_plans default -->
+<div class="modal-overlay" id="modal-edit-user" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-edit-user')">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <div class="modal-title">Edit User</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-edit-user')">✕</button>
+    </div>
+    <input type="hidden" id="eu-id">
+    <div class="info-banner info-banner--subtle" style="margin-bottom:1.25rem;">
+      Leave password blank to keep the existing one. Only filled fields are updated.
+    </div>
+
+    <div class="form-section-label">Account Details</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-full-name">Full Name</label>
+        <input class="form-input" id="eu-full-name" type="text" placeholder="Full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-username">Username</label>
+        <input class="form-input" id="eu-username" type="text" placeholder="Username">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-email">Email</label>
+        <input class="form-input" id="eu-email" type="email" placeholder="Email address">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-phone">Phone</label>
+        <input class="form-input" id="eu-phone" type="text" placeholder="Phone number">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-role">Role</label>
+        <select class="form-input" id="eu-role">
+          <option value="client">Client</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-status">Status</label>
+        <select class="form-input" id="eu-status">
+          <option value="1">Active</option>
+          <option value="0">Inactive</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="eu-password">New Password</label>
+      <input class="form-input" id="eu-password" type="password"
+             placeholder="Leave blank to keep current password">
+    </div>
+
+    <div class="form-section-label" style="margin-top:1.25rem;">Invite Credits</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-credits-total">Total Credits</label>
+        <input class="form-input" id="eu-credits-total" type="number" min="0" placeholder="e.g. 50">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-credits-used">Credits Used</label>
+        <input class="form-input" id="eu-credits-used" type="number" min="0" placeholder="e.g. 10">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="eu-extra-invites">Extra Invites Purchased</label>
+        <input class="form-input" id="eu-extra-invites" type="number" min="0" placeholder="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="eu-sub-plan">Subscription Plan</label>
+        <select class="form-input" id="eu-sub-plan">
+          <option value="">— No Plan —</option>
+          {% for plan in subscription_plans | default([]) %}
+          <option value="{{ plan.id }}">{{ plan.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="eu-sub-status">Subscription Status</label>
+      <select class="form-input" id="eu-sub-status">
+        <option value="active">Active</option>
+        <option value="expired">Expired</option>
+        <option value="suspended">Suspended</option>
+      </select>
+    </div>
+
+    <div id="eu-error" style="display:none;" class="info-banner info-banner--danger"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-edit-user')">Cancel</button>
+      <button class="btn btn-gold" id="eu-save-btn" onclick="submitEditUser()">Save Changes</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Scan Confirm -->
+<div class="modal-overlay" id="modal-scan-confirm" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-scan-confirm')">
+  <div class="modal" style="max-width:380px;text-align:center;">
+    <div id="scan-status-icon" class="scan-icon scan-icon--success">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+        <path d="M5 13l4 4L19 7" stroke="#2ECC71" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div id="scan-status-title" class="scan-title">Valid Invite</div>
+    <div id="scan-guest-info" class="scan-info"></div>
+    <div id="scan-code-display" class="scan-code"></div>
+    <div class="modal-actions" style="justify-content:center;">
+      <button class="btn btn-outline" onclick="closeModal('modal-scan-confirm')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR View Modal -->
+<div class="modal-overlay" id="modal-qr-view" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-qr-view')">
+  <div class="modal" style="max-width:340px;text-align:center;">
+    <div class="modal-header">
+      <div class="modal-title" id="qr-modal-title">Invite QR Code</div>
+      <button class="btn btn-ghost" onclick="closeModal('modal-qr-view')">✕</button>
+    </div>
+    <div id="qr-modal-body" style="padding:1rem 0;"></div>
+  </div>
+</div>
+
+<!-- FIX #8: duplicate modal-event-detail REMOVED from base — lives only in events.html -->
+
+
+<!-- ==================================================================
+     FLASH MESSAGES
+================================================================== -->
+<script>
+(function () {
+  var msgs = [];
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for c, m in messages %}
+      msgs.push({ type: {{ c|tojson }}, text: {{ m|tojson }} });
+    {% endfor %}
+  {% endif %}
+  {% endwith %}
+
+  var container = document.getElementById('flash-container');
+  msgs.forEach(function (m) {
+    var d = document.createElement('div');
+    d.className = 'fmsg f-' + m.type;
+    d.innerHTML = '<span>' + m.text + '</span>' +
+      '<button class="f-close" onclick="this.parentElement.remove()">&times;</button>';
+    container.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.remove(); }, 5500);
+  });
+})();
+</script>
+
+<!-- ==================================================================
+     CORE JS
+================================================================== -->
+<script>
+/* ── Active state detection (FIX #5, #6) ─────────────────── */
+(function () {
+  var path = window.location.pathname;
+
+  // Topbar nav buttons
+  document.querySelectorAll('#topbar-nav .nav-btn').forEach(function (btn) {
+    if (btn.dataset.path === path) btn.classList.add('active');
+  });
+
+  // Sidebar items
+  document.querySelectorAll('.sidebar-item[data-path]').forEach(function (item) {
+    if (item.dataset.path === path) item.classList.add('active');
+  });
+})();
+
+/* ── Mobile menu (FIX #3, #7, #11) ──────────────────────── */
+var menuEl    = document.getElementById('mobile-menu');
+var overlayEl = document.getElementById('mobile-overlay');
+
+function openMobileMenu() {
+  const menu = document.getElementById('mobile-menu');
+  const overlay = document.getElementById('mobile-overlay');
+  
+  // Clean up any lingering "closing" classes
+  menu.classList.remove('closing');
+  
+  // Add active classes
+  menu.classList.add('active');
+  overlay.classList.add('active');
+  document.body.classList.add('menu-open');
+}
+
+function closeMobileMenu() {
+  const menu = document.getElementById('mobile-menu');
+  const overlay = document.getElementById('mobile-overlay');
+  
+  // Add the closing class to trigger the CSS slideOut animation
+  menu.classList.add('closing');
+  
+  // Fade out the overlay
+  overlay.style.opacity = '0';
+
+  // Wait for animation to finish (0.35s based on your CSS) then clean up
+  setTimeout(() => {
+    menu.classList.remove('active');
+    menu.classList.remove('closing');
+    overlay.classList.remove('active');
+    overlay.style.opacity = ''; // reset for next time
+    document.body.classList.remove('menu-open');
+  }, 350);
+}
+// Legacy alias kept for any existing main.js references
+function toggleMobileMenu() {
+  menuEl.classList.contains('active') ? closeMobileMenu() : openMobileMenu();
+}
+
+/* ── Modal helpers ───────────────────────────────────────── */
+function openModal(id) {
+  var el = document.getElementById(id);
+  if (el) { el.style.display = 'flex'; document.body.style.overflow = 'hidden'; }
+}
+function closeModal(id) {
+  var el = document.getElementById(id);
+  if (el) { el.style.display = 'none'; document.body.style.overflow = ''; }
+}
+
+/* ── Fetch helper with CSRF (FIX #10) ───────────────────── */
+function apiFetch(url, opts) {
+  opts = opts || {};
+  opts.headers = opts.headers || {};
+  var token = document.querySelector('meta[name="csrf-token"]');
+  if (token && token.content) opts.headers['X-CSRFToken'] = token.content;
+  opts.headers['Content-Type'] = opts.headers['Content-Type'] || 'application/json';
+  return fetch(url, opts);
+}
+
+/* ── Add User ────────────────────────────────────────────── */
+function submitAddUser() {
+  var btn = document.getElementById('au-save-btn');
+  var err = document.getElementById('au-error');
+  if (err) { err.style.display = 'none'; err.textContent = ''; }
+
+  var countryCode = document.getElementById('g-country-code').value;
+var phone       = document.getElementById('g-phone').value.trim().replace(/^0+/, '');
+
+var payload = {
+    full_name: document.getElementById('u-full-name').value.trim(),
+    username:  document.getElementById('u-username').value.trim(),
+    email:     document.getElementById('u-email').value.trim(),
+    password:  document.getElementById('u-password').value,
+    phone:     countryCode + phone,
+    role:      document.getElementById('u-role').value,
+};
+  if (!payload.full_name || !payload.username || !payload.email || !payload.password || !payload.role || !payload.phone) {
+    if (err) { err.textContent = 'All fields are required.'; err.style.display = 'block'; }
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Adding…';
+  apiFetch('/api/users/create', { method: 'POST', body: JSON.stringify(payload) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d.ok) { closeModal('modal-add-user'); location.reload(); }
+      else {
+        if (err) { err.textContent = d.error || 'Failed to add user.'; err.style.display = 'block'; }
+        btn.disabled = false; btn.textContent = 'Add User';
+      }
+    })
+    .catch(function () {
+      if (err) { err.textContent = 'Network error.'; err.style.display = 'block'; }
+      btn.disabled = false; btn.textContent = 'Add User';
+    });
+}
+
+/* ── Edit User (FIX #4) ──────────────────────────────────── */
+function openEditUser(data) {
+  var err = document.getElementById('eu-error');
+  if (err) { err.style.display = 'none'; err.textContent = ''; }
+  var btn = document.getElementById('eu-save-btn');
+  if (btn) { btn.disabled = false; btn.textContent = 'Save Changes'; }
+
+  document.getElementById('eu-id').value            = data.id            || '';
+  document.getElementById('eu-full-name').value     = data.full_name     || '';
+  document.getElementById('eu-username').value      = data.username      || '';
+  document.getElementById('eu-email').value         = data.email         || '';
+  document.getElementById('eu-phone').value         = data.phone         || '';
+  document.getElementById('eu-role').value          = data.role          || 'client';
+  document.getElementById('eu-status').value        = data.is_active     ? '1' : '0';
+  document.getElementById('eu-password').value      = '';
+  document.getElementById('eu-credits-total').value = data.credits_total != null ? data.credits_total : '';
+  document.getElementById('eu-credits-used').value  = data.credits_used  != null ? data.credits_used  : '';
+  document.getElementById('eu-extra-invites').value = data.extra_invites != null ? data.extra_invites : '';
+  document.getElementById('eu-sub-plan').value      = data.plan_id       != null ? data.plan_id       : '';
+  document.getElementById('eu-sub-status').value    = data.sub_status    || 'active';
+  openModal('modal-edit-user');
+}
+
+function submitEditUser() {
+  var id = document.getElementById('eu-id').value;
+  if (!id) return;
+  var btn = document.getElementById('eu-save-btn');
+  var err = document.getElementById('eu-error');
+  err.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  var payload = {
+    full_name:     document.getElementById('eu-full-name').value.trim(),
+    username:      document.getElementById('eu-username').value.trim(),
+    email:         document.getElementById('eu-email').value.trim(),
+    phone:         document.getElementById('eu-phone').value.trim(),
+    role:          document.getElementById('eu-role').value,
+    is_active:     document.getElementById('eu-status').value === '1',
+    password:      document.getElementById('eu-password').value,
+    credits_total: document.getElementById('eu-credits-total').value,
+    credits_used:  document.getElementById('eu-credits-used').value,
+    extra_invites: document.getElementById('eu-extra-invites').value,
+    plan_id:       document.getElementById('eu-sub-plan').value,
+    sub_status:    document.getElementById('eu-sub-status').value,
+  };
+
+  apiFetch('/api/users/' + id + '/edit', { method: 'POST', body: JSON.stringify(payload) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d.ok) { closeModal('modal-edit-user'); location.reload(); }
+      else {
+        err.textContent = d.error || 'Save failed. Please try again.';
+        err.style.display = 'block';
+        btn.disabled = false; btn.textContent = 'Save Changes';
+      }
+    })
+    .catch(function () {
+      err.textContent = 'Network error. Check your connection.';
+      err.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Save Changes';
+    });
+}
+
+/* ── Add Guest (FIX #9: openAddGuestForEvent defined) ───── */
+function openAddGuestForEvent(eventId, eventName) {
+  /* ── Pre-select event if called from event card ── */
+  var sel = document.getElementById('g-event');
+  if (sel && eventId) sel.value = eventId;
+ 
+  /* ── Reset all fields to clean state ── */
+  var waBox    = document.getElementById('g-send-wa');
+  var emailBox = document.getElementById('g-send-email');
+  if (waBox)    waBox.checked    = false;
+  if (emailBox) emailBox.checked = false;
+ 
+  var nameEl   = document.getElementById('g-name');
+  var seatsEl  = document.getElementById('g-seats');
+  var phoneEl  = document.getElementById('g-phone');
+  var emailEl  = document.getElementById('g-email');
+  if (nameEl)  nameEl.value  = '';
+  if (seatsEl) seatsEl.value = '';
+  if (phoneEl) phoneEl.value = '';
+  if (emailEl) emailEl.value = '';
+ 
+  /* ── Reset wrappers and button via toggleGuestModalFields ── */
+  toggleGuestModalFields();
+ 
+  openModal('modal-add-guest');
+}
+
+function openAddCohostForEvent(eventId, eventName) {
+  document.getElementById('co-event-id').value       = eventId;
+  document.getElementById('co-event-name').textContent = eventName || 'this event';
+  document.getElementById('form-add-cohost').action  = '/events/' + eventId + '/cohosts';
+  openModal('modal-add-cohost');
+}
+
+function _sendOneInvite(payload) {
+  return apiFetch(`/invites/add/${ev.id}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }).then(function (r) { return r.json(); });
+}
+ 
+function submitAddGuest() {
+  const btn = document.getElementById('send-invite-btn');
+  btn.disabled = true;
+
+  // 1. Gather core form variables
+  const eventId = document.getElementById('g-event').value;
+  const name    = document.getElementById('g-name').value;
+  const seats   = document.getElementById('g-seats').value;
+  
+  const sendWhatsApp = document.getElementById('g-send-wa').checked;
+  const sendEmail    = document.getElementById('g-send-email').checked;
+
+  const phone = document.getElementById('g-country-code').value + document.getElementById('g-phone').value;
+  const email = document.getElementById('g-email').value;
+
+  // 2. Build the array of calls dynamically
+  let calls = [];
+  
+  if (sendWhatsApp) {
+    calls.push({
+      send_via: "whatsapp", // Exactly what the backend expects
+      phone: phone,
+      email: null
+    });
+  }
+  
+  if (sendEmail) {
+    calls.push({
+      send_via: "email",    // Exactly what the backend expects
+      email: email,
+      phone: null
+    });
+  }
+
+  // Sanity check
+  if (calls.length === 0) {
+    alert("Please select at least one delivery method.");
+    btn.disabled = false;
+    return;
+  }
+
+  let errors = [];
+  let warnings = [];
+
+  // 3. Dispatch requests sequentially
+  function runNext(i) {
+    if (i >= calls.length) {
+      if (btn) { btn.disabled = false; toggleGuestModalFields(); }
+      if (errors.length)   { alert(errors.join('\n')); return; }
+      if (warnings.length) { alert(warnings.join('\n')); }
+      closeModal('modal-add-guest');
+      location.reload();
+      return;
+    }
+
+    // Merge core variables with the specific channel variables
+    const payload = Object.assign(
+      { event_id: eventId, name: name, seats: seats },
+      calls[i]
+    );
+
+    console.log('[IVACCESS] Firing call', i + 1, 'of', calls.length, '→', JSON.stringify(payload));
+
+    // Ensure your apiFetch includes the 'Content-Type': 'application/json' header 
+    // if it isn't configured globally.
+    apiFetch(`/invites/add/${ev.id}`, { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload) 
+    })
+      .then(function (r) {
+        console.log('[IVACCESS] HTTP', r.status, 'for', calls[i].send_via);
+        return r.json();
+      })
+      .then(function (d) {
+        console.log('[IVACCESS] Response:', JSON.stringify(d));
+        if (d.error)   errors.push(d.error);
+        if (d.warning) warnings.push(d.warning);
+        runNext(i + 1);
+      })
+      .catch(function (err) {
+        console.error('[IVACCESS] Fetch error on', calls[i].send_via, err);
+        errors.push('Network error on ' + calls[i].send_via + ' delivery.');
+        runNext(i + 1);
+      });
+  }
+
+  // Start the loop
+  runNext(0);
+}
+ 
+ 
+function toggleGuestModalFields() {
+  var useWA    = document.getElementById('g-send-wa').checked;
+  var useEmail = document.getElementById('g-send-email').checked;
+  var btn      = document.getElementById('send-invite-btn');
+ 
+  document.getElementById('g-wa-wrapper').style.display    = useWA    ? 'block' : 'none';
+  document.getElementById('g-email-wrapper').style.display = useEmail ? 'block' : 'none';
+ 
+  var hasCredits = {{ 'true' if (remaining_invites | default(0)) > 0 else 'false' }};
+ 
+  if (!useWA && !useEmail) {
+    btn.textContent = 'Select a Delivery Method';
+    btn.className   = 'btn btn-outline';
+    btn.disabled    = true;
+  } else if (useWA && useEmail) {
+    btn.textContent = 'Send via WhatsApp & Email';
+    btn.className   = 'btn btn-gold';
+    btn.disabled    = !hasCredits;
+  } else if (useWA) {
+    btn.textContent = 'Send WhatsApp Invite';
+    btn.className   = 'btn btn-wa';
+    btn.disabled    = !hasCredits;
+  } else {
+    btn.textContent = 'Send Email Invite';
+    btn.className   = 'btn btn-gold';
+    btn.disabled    = !hasCredits;
+  }
+}
+
+/* ── Purchase Add-on ─────────────────────────────────────── */
+function purchaseAddon(qty) {
+  apiFetch('/api/subscription/buy-addon', {
+    method: 'POST',
+    body: JSON.stringify({ quantity: qty }),
+  })
+  .then(function (r) { return r.json(); })
+  .then(function (d) {
+    if (d.ok) { closeModal('modal-buy-invites'); location.reload(); }
+    else alert(d.error || 'Purchase failed.');
+  })
+  .catch(function () { alert('Network error.'); });
+}
+</script>
+
+<script src="https://unpkg.com/html5-qrcode" defer></script>
+{% block scripts %}{% endblock %}
+
+</body>
+</html>

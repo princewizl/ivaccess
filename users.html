@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+{% if current_user.role == 'admin' %}
+      <div class="page" id="page-users">
+        <div class="section-header">
+          <div class="section-title">User Directory</div>
+          <button class="btn btn-gold" onclick="openModal('modal-add-user')">+ Add User</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Full Name</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Last Active</th></tr>
+              </thead>
+              <tbody>
+                {% for u in users %}
+                <tr>
+                  <td>{{ u.full_name }}</td>
+                  <td style="color:var(--iv-muted)">{{ u.username }}</td>
+                  <td style="color:var(--iv-muted)">{{ u.email }}</td>
+                  <td>
+                    <span class="pill {% if u.role == 'admin' %}pill-confirmed{% else %}pill-sent{% endif %}">
+                      {{ u.role }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="pill {% if u.is_active %}pill-accepted{% else %}pill-declined{% endif %}">
+                      {{ 'Active' if u.is_active else 'Inactive' }}
+                    </span>
+                  </td>
+                  <td style="color:var(--iv-muted)">
+                    {{ u.last_active.strftime('%d %b %Y %H:%M') if u.last_active else 'Never' }}
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" style="text-align:center;color:var(--iv-muted);padding:2rem;">No users found.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div><!-- /page-users -->
+      {% endif %}
+
+{% endblock %}

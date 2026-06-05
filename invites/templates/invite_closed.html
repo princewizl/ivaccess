@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IVACCESS — Thank You</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: var(--iv-bg);
+      background-image: radial-gradient(circle at 1px 1px, rgba(201,168,76,0.06) 1px, transparent 0);
+      background-size: 28px 28px;
+      color: var(--iv-off);
+      font-family: 'Outfit', sans-serif;
+      overflow: hidden;
+      padding: 2rem;
+    }
+
+    .thank-card {
+      background: var(--iv-dark2);
+      border: 0.5px solid rgba(201,168,76,0.25);
+      border-radius: var(--radius-xl);
+      padding: 3rem 2.5rem;
+      max-width: 540px;
+      width: 100%;
+      box-shadow: 0 10px 60px rgba(0,0,0,0.65), 0 0 0 1px rgba(201,168,76,0.08);
+      animation: fadeUp 0.6s var(--ease-out) both;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .thank-card::before {
+      content: '';
+      position: absolute;
+      top: -40px; left: -40px;
+      width: 120px; height: 120px;
+      background: radial-gradient(circle, rgba(201,168,76,0.15), transparent 80%);
+      pointer-events: none;
+    }
+
+    .thank-logo {
+      height: 52px;
+      margin-bottom: 1.5rem;
+      filter: drop-shadow(0 0 10px rgba(201,168,76,0.4));
+    }
+
+    .thank-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--iv-gold);
+      letter-spacing: 0.4px;
+      margin-bottom: 1rem;
+    }
+
+    .thank-msg {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--iv-off);
+      margin-bottom: 2.2rem;
+    }
+
+    .divider {
+      height: 1px;
+      width: 60%;
+      background: linear-gradient(90deg, transparent, var(--iv-gold), transparent);
+      margin: 1.8rem auto 2.2rem;
+      opacity: 0.4;
+    }
+
+    .thank-extra {
+      font-size: 12.5px;
+      color: var(--iv-muted);
+    }
+
+    .btn-home {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--iv-gold-mid), var(--iv-gold));
+      color: var(--iv-dark);
+      font-weight: 600;
+      padding: 0.65rem 1.4rem;
+      border-radius: var(--radius-md);
+      text-decoration: none;
+      transition: all 0.25s var(--ease-out);
+    }
+    .btn-home:hover { background: linear-gradient(135deg, var(--iv-gold), var(--iv-gold-light)); }
+  </style>
+</head>
+<body>
+
+  <div class="thank-card">
+    <img src="{{ url_for('static', filename='img/ivaccesslogo.png') }}" alt="IVACCESS Logo" class="thank-logo">
+    <div class="thank-title">Thank You for Attending</div>
+    <div class="thank-msg">
+      The event <strong>{{ event.name }}</strong> has now concluded.<br>
+      We truly appreciate your presence and participation.<br><br>
+      Your support makes every occasion memorable.
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="thank-extra">
+      We look forward to seeing you again soon.<br>
+      Stay connected through your next IVACCESS event.
+    </div>
+
+    <div style="margin-top:2rem;">
+      <a href="[theivaccess.com](https://theivaccess.com)" class="btn-home">Return to Home</a>
+    </div>
+  </div>
+
+</body>
+</html>

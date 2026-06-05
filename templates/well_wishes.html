@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page active">
+    <div class="section-header">
+        <div>
+            <div class="section-title">Well Wishes</div>
+            <div class="section-sub">Messages for: <strong>{{ event.name }}</strong></div>
+        </div>
+        <a href="{{ url_for('dashboard.events_page') }}" class="btn btn-ghost">← Back to Events</a>
+    </div>
+
+    {% if wishes %}
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px;">
+        {% for wish in wishes %}
+        <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(201,168,76,0.2); padding: 20px; border-radius: 12px; position: relative;">
+            <span style="font-size: 30px; position: absolute; top: 10px; right: 15px; opacity: 0.1;">"</span>
+            
+            <p style="font-style: italic; font-size: 15px; color: var(--iv-fg); line-height: 1.6; margin-bottom: 15px;">
+                {{ wish.message }}
+            </p>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.05); pt: 10px;">
+                <span style="font-weight: 600; color: var(--iv-gold); font-size: 13px;">— {{ wish.author_name }}</span>
+                <span style="font-size: 11px; color: var(--iv-muted);">{{ wish.created_at.strftime('%d %b, %Y') }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">
+        <span class="empty-icon">💌</span>
+        <p>No well wishes received yet for this event.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

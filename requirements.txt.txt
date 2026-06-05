@@ -1,0 +1,10 @@
+Flask
+Flask-Login
+Flask-SQLAlchemy
+Flask-Bcrypt
+Flask-Mail
+requests
+qrcode
+Pillow
+python-dotenv
+pandas

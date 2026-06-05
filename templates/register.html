@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IVACCESS — Create Account</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: var(--iv-bg);
+      background-image:
+        radial-gradient(circle at 1px 1px, rgba(201,168,76,0.05) 1px, transparent 0);
+      background-size: 28px 28px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      padding: 2.5rem 2rem 2rem;
+      background: var(--iv-dark2);
+      border: 0.5px solid rgba(201,168,76,0.25);
+      border-radius: var(--radius-xl);
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(201,168,76,0.1);
+      animation: fadeUp 0.4s var(--ease-out) both;
+      text-align: center;
+    }
+
+    .auth-logo {
+      height: 54px;
+      margin-bottom: 1.2rem;
+      filter: drop-shadow(0 0 10px rgba(201,168,76,0.35));
+    }
+
+    .auth-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 24px;
+      color: var(--iv-gold);
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    .auth-sub {
+      color: var(--iv-muted);
+      font-size: 13px;
+      margin-bottom: 1.8rem;
+    }
+
+    .form-group { margin-bottom: 1rem; }
+    .btn { width: 100%; }
+    .link {
+      margin-top: 1.25rem;
+      font-size: 12.5px;
+      color: var(--iv-muted);
+    }
+
+    .link a { color: var(--iv-gold); text-decoration: none; }
+    .link a:hover { text-decoration: underline; }
+    .phone-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.phone-code {
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.form-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--iv-muted);
+  text-align: left;
+}
+  </style>
+</head>
+<body>
+
+  <div class="auth-card">
+
+    <img src="{{ url_for('static', filename='img/ivaccesslogo.png') }}" class="auth-logo" alt="IVACCESS Logo">
+
+    <div class="auth-title">Create Account</div>
+    <div class="auth-sub">Join the premium access portal</div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('auth.register_client') }}">
+  <div class="form-group">
+    <label class="form-label">Full Name</label>
+    <input type="text" name="full_name" class="form-input" required>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">Email</label>
+    <input type="email" name="email" class="form-input" required>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">WhatsApp Number</label>
+    <div class="phone-row">
+      <select class="form-input phone-code" name="country_code" required>
+        <option value="+234" selected>🇳🇬 +234</option>
+        <option value="+1">🇺🇸 +1</option>
+        <option value="+44">🇬🇧 +44</option>
+        <option value="+971">🇦🇪 +971</option>
+        <option value="+233">🇬🇭 +233</option>
+        <option value="+27">🇿🇦 +27</option>
+        <option value="+254">🇰🇪 +254</option>
+        <option value="+91">🇮🇳 +91</option>
+        <option value="+61">🇦🇺 +61</option>
+        <option value="+49">🇩🇪 +49</option>
+        <option value="+33">🇫🇷 +33</option>
+      </select>
+      <input type="tel" name="phone_number" class="form-input" placeholder="8012345678" required>
+    </div>
+    <small class="form-hint">Enter number without the leading zero.</small>
+  </div>
+
+  <div class="form-group">
+    <label class="form-label">Password</label>
+    <input type="password" name="password" class="form-input" required>
+  </div>
+
+  <button class="btn btn-gold">Register</button>
+</form>
+
+    <div class="link">
+      Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>
+    </div>
+  </div>
+
+</body>
+</html>

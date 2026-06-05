@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- ── DASHBOARD PAGE ──────────────────────────────────── -->
+      <div class="page active" id="page-dashboard">
+        <div class="section-header">
+          <div>
+            <div class="section-title">
+              Good {% set h = now.hour if now is defined else 12 %}{% if h < 12 %}morning{% elif h < 17 %}afternoon{% else %}evening{% endif %},
+              {{ current_user.full_name.split()[0] if current_user.is_authenticated else 'Admin' }}
+            </div>
+            <div class="section-sub">Here's what's happening across your events</div>
+          </div>
+        </div>
+
+        <!-- Stats grid -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Total Events</div>
+            <div class="stat-value">{{ stats.total_events }}</div>
+            <div class="stat-sub up">Active</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Invites Sent</div>
+            <div class="stat-value">{{ stats.invites_sent }}</div>
+            <div class="stat-sub">via WhatsApp</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Accepted</div>
+            <div class="stat-value">{{ stats.accepted }}</div>
+            <div class="stat-sub up">{{ stats.acceptance_rate }}% rate</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Checked In</div>
+            <div class="stat-value">{{ stats.checked_in }}</div>
+            <div class="stat-sub">QR confirmed</div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
+          <div class="card" style="margin-bottom:1rem;">
+  <div class="section-header" style="margin-bottom:0.75rem;">
+    <div>
+      <div class="section-title" style="font-size:15px;">Packages &amp; Add-ons</div>
+      <div class="section-sub">Check your plan and purchase more invites</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+    <div class="stat-card">
+      <div class="stat-label">Current Plan</div>
+      <div class="stat-value" style="font-size:20px;">
+        {{ subscription.plan.name if subscription and subscription.plan else 'Free' }}
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Invite Credits Left</div>
+      <div class="stat-value" style="font-size:20px;">
+        {{ remaining_invites if remaining_invites is defined else 0 }}
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Well Wishes</div>
+      <div class="stat-value" style="font-size:18px;">
+        {% if can_well_wishes %}Enabled{% else %}Disabled{% endif %}
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-label">Gallery</div>
+      <div class="stat-value" style="font-size:18px;">
+        {% if can_gallery %}Enabled{% else %}Disabled{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:1rem;display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{{ url_for('dashboard.packages_page') }}"><button class="btn btn-gold btn-sm" >Buy More Invites</button></a>
+    <a href="{{ url_for('dashboard.packages_page') }}"><button class="btn btn-outline btn-sm">View Packages</button></a>
+  </div>
+</div>
+          <!-- Recent Activity -->
+          <div class="card">
+            <div class="section-header" style="margin-bottom:1rem;">
+              <div class="section-title" style="font-size:15px;">Recent Activity</div>
+            </div>
+            {% if activity %}
+              {% for item in activity %}
+              <div style="display:flex;align-items:center;gap:10px;font-size:12px;padding:5px 0;">
+                <div class="dot {{ item.dot }}" {% if item.dot_style %}style="{{ item.dot_style }}"{% endif %}></div>
+                <div style="flex:1;">
+                  <b style="color:var(--iv-off)">{{ item.name }}</b>
+                  {{ item.verb }} <span style="color:var(--iv-gold)">{{ item.event }}</span>
+                </div>
+                <div style="color:var(--iv-muted);flex-shrink:0;">{{ item.time }}</div>
+              </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty"><span class="empty-icon">📭</span>No activity yet</div>
+            {% endif %}
+          </div>
+
+          <!-- Invite Breakdown + Upcoming Events -->
+          <div class="card">
+            <div class="section-title" style="font-size:15px;margin-bottom:1rem;">Invite Breakdown</div>
+            {% set total = [stats.invites_sent, 1]|max %}
+            <div class="mini-bar-wrap">
+              <div class="mini-bar-row">
+                <div class="mini-bar-label">Accepted</div>
+                <div class="mini-bar-track">
+                  <div class="mini-bar-fill" style="width:{{ (stats.accepted/total*100)|round }}%;background:var(--iv-success)"></div>
+                </div>
+                <div class="mini-bar-count">{{ stats.accepted }}</div>
+              </div>
+              <div class="mini-bar-row">
+                <div class="mini-bar-label">Pending</div>
+                <div class="mini-bar-track">
+                  <div class="mini-bar-fill" style="width:{{ (stats.pending/total*100)|round }}%;background:var(--iv-warning)"></div>
+                </div>
+                <div class="mini-bar-count">{{ stats.pending }}</div>
+              </div>
+              <div class="mini-bar-row">
+                <div class="mini-bar-label">Declined</div>
+                <div class="mini-bar-track">
+                  <div class="mini-bar-fill" style="width:{{ (stats.declined/total*100)|round }}%;background:var(--iv-danger)"></div>
+                </div>
+                <div class="mini-bar-count">{{ stats.declined }}</div>
+              </div>
+              <div class="mini-bar-row">
+                <div class="mini-bar-label">Confirmed</div>
+                <div class="mini-bar-track">
+                  <div class="mini-bar-fill" style="width:{{ (stats.confirmed/total*100)|round }}%;background:var(--iv-gold)"></div>
+                </div>
+                <div class="mini-bar-count">{{ stats.confirmed }}</div>
+              </div>
+            </div>
+
+            {% if upcoming %}
+            <div style="margin-top:1.25rem;padding-top:1rem;border-top:0.5px solid rgba(201,168,76,0.1);">
+              <div class="section-title" style="font-size:14px;margin-bottom:0.75rem;">Upcoming Events</div>
+              {% for ev in upcoming %}
+              <div style="display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:8px;">
+                <div style="width:3px;height:34px;background:var(--iv-gold);border-radius:2px;flex-shrink:0;"></div>
+                <div>
+                  <div style="color:var(--iv-white);font-weight:500;">{{ ev.name }}</div>
+                  <div style="color:var(--iv-muted);">{{ ev.date }} · {{ ev.capacity or 0 }} capacity</div>
+                </div>
+                <div style="margin-left:auto;"><span class="pill pill-accepted">Active</span></div>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          <div class="card" style="margin-bottom:1rem;">
+  <div class="section-header" style="margin-bottom:0.75rem;">
+    <div class="section-title" style="font-size:15px;">Subscription</div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;">
+    <div>
+      <div class="stat-label">Plan</div>
+      <div class="stat-value" style="font-size:20px;">{{ subscription.plan.name if subscription and subscription.plan else 'Free' }}</div>
+    </div>
+
+    <div>
+      <div class="stat-label">Invite Credits Left</div>
+      <div class="stat-value" style="font-size:20px;">{{ remaining_invites if remaining_invites is defined else 0 }}</div>
+    </div>
+
+    <div>
+      <div class="stat-label">Well Wishes</div>
+      <div class="stat-value" style="font-size:20px;">
+        {% if subscription and subscription.plan and subscription.plan.can_well_wishes %}Enabled{% else %}Disabled{% endif %}
+      </div>
+    </div>
+
+    <div>
+      <div class="stat-label">Gallery</div>
+      <div class="stat-value" style="font-size:20px;">
+        {% if subscription and subscription.plan and subscription.plan.can_gallery %}Enabled{% else %}Disabled{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+        </div>
+      </div><!-- /page-dashboard -->
+
+{% endblock %}

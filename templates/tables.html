@@ -1,0 +1,640 @@
+{% extends "base.html" %}
+{% block content %}
+<!-- ── TABLE MANAGEMENT PAGE ─────────────────────────────────────────────── -->
+<div class="page active" id="page-tables">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Table Management</div>
+      <div class="section-sub">
+        {% if event %}
+          Manage tables for <span style="color:var(--iv-gold);">{{ event.name }}</span>
+        {% else %}
+          Create and manage event tables
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <a class="btn btn-outline" href="{{ url_for('dashboard.events_page') }}">← Back to Events</a>
+      {% if event %}
+      <button class="btn btn-gold" onclick="openModal('modal-create-table')">+ Add Table</button>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if event %}
+  <!-- Event summary -->
+  <div class="filter-bar" style="justify-content:space-between; gap:12px; flex-wrap:wrap;">
+    <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
+      <div style="font-size:13px; color:var(--iv-muted);">
+        <strong style="color:var(--iv-fg);">Date:</strong> {{ event.date }}{% if event.time %} · {{ event.time }}{% endif %}
+      </div>
+      <div style="font-size:13px; color:var(--iv-muted);">
+        <strong style="color:var(--iv-fg);">Venue:</strong> {{ event.venue or '—' }}
+      </div>
+      <div style="font-size:13px; color:var(--iv-muted);">
+        <strong style="color:var(--iv-fg);">Capacity:</strong> {{ event.capacity or '—' }}
+      </div>
+      <div style="font-size:13px; color:var(--iv-muted);">
+        <strong style="color:var(--iv-fg);">Tables:</strong> {{ tables|length if tables else 0 }}
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; align-items:center;">
+      <input class="filter-bar-search" id="table-search" placeholder="Search tables…" oninput="filterTables()" style="min-width:240px;">
+      <select class="filter-select" id="table-sort" onchange="filterTables()">
+        <option value="name">Name A–Z</option>
+        <option value="seats-desc">Most seats</option>
+        <option value="seats-asc">Fewest seats</option>
+        <option value="guests-desc">Most guests</option>
+      </select>
+      <span class="filter-count" id="table-count"></span>
+    </div>
+  </div>
+
+  <!-- Stats cards -->
+  <div class="events-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    <div class="event-card" style="cursor:default;">
+      <div class="event-card-body">
+        <div class="event-title">Total Tables</div>
+        <div style="font-size:28px; font-weight:800; color:var(--iv-gold); margin-top:8px;">{{ tables|length if tables else 0 }}</div>
+        <div class="event-date">All tables created for this event</div>
+      </div>
+    </div>
+
+    <div class="event-card" style="cursor:default;">
+      <div class="event-card-body">
+        <div class="event-title">Total Seats</div>
+        <div style="font-size:28px; font-weight:800; color:var(--iv-gold); margin-top:8px;">
+          {{ tables|sum(attribute='seats') if tables else 0 }}
+        </div>
+        <div class="event-date">Sum of all table seats</div>
+      </div>
+    </div>
+
+    <div class="event-card" style="cursor:default;">
+      <div class="event-card-body">
+        <div class="event-title">Assigned Guests</div>
+        <div style="font-size:28px; font-weight:800; color:var(--iv-gold); margin-top:8px;">
+          {% if tables %}
+            {{ tables|sum(attribute='guest_count') if tables else 0 }}
+          {% else %}
+            0
+          {% endif %}
+        </div>
+        <div class="event-date">Guests assigned to tables</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tables list -->
+  <div class="events-grid" id="tables-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top:18px;">
+    {% if tables %}
+      {% for table in tables %}
+      <div class="event-card table-card"
+           data-name="{{ table.name|lower|e }}"
+           data-seats="{{ table.seats or 0 }}"
+           data-guests="{{ table.guest_count or 0 }}"
+           style="cursor:default;">
+
+        <div class="event-card-body">
+          <div style="display:flex; justify-content:space-between; gap:10px; align-items:flex-start;">
+            <div>
+              <div class="event-title">{{ table.name }}</div>
+              <div class="event-date">🪑 {{ table.seats or 0 }} seats</div>
+            </div>
+            <span class="pill {% if (table.guest_count or 0) >= (table.seats or 0) and (table.seats or 0) > 0 %}pill-accepted{% else %}pill-sent{% endif %}">
+              {{ table.used_seats or 0 }}/{{ table.seats or 0 }} seats
+            </span>
+          </div>
+
+          <div class="progress-bar" style="margin-top:14px;">
+            {% set seats = table.seats or 0 %}
+{% set guests = table.used_seats|default(0) %}
+{% set fill = (guests / seats * 100) if seats else 0 %}
+            <div class="progress-fill" style="width:{{ fill if fill <= 100 else 100 }}%"></div>
+          </div>
+
+          <div class="event-meta" style="margin-top:14px;">
+            <div class="event-meta-item">Guests<span>{{ table.guest_count or 0 }}</span></div>
+            <div class="event-meta-item">Remaining<span>{{ table.remaining_seats or 0 }}</span></div>
+            <div class="event-meta-item">Status<span>{% if (table.guest_count or 0) >= (table.seats or 0) and (table.seats or 0) > 0 %}Full{% else %}Open{% endif %}</span></div>
+          </div>
+        </div>
+
+        <div style="padding: 0 16px 16px;">
+          <div style="display:flex; gap:6px; margin-top:10px;">
+  <button type="button" class="btn btn-outline btn-sm" style="flex:1;"
+          onclick="openEditTableModal(event, {{ table.id }}, {{ table.name|tojson }}, {{ table.seats or 0 }})">
+    Edit
+  </button>
+  <button type="button" class="btn btn-ghost btn-sm" style="flex:1; color:#ffb4b4;"
+          onclick="confirmDeleteTable({{ table.id }}, {{ table.name|tojson }})">
+    Delete
+  </button>
+</div>
+
+<div style="margin-top:8px;">
+  <button type="button" class="btn btn-gold btn-sm"
+          style="width:100%; text-align:center;"
+          onclick="openAssignGuests({{ table.id }})">
+    Assign Guests
+  </button>
+</div>
+
+          <div style="margin-top:8px;">
+            <a class="btn btn-gold btn-sm" style="width:100%; text-align:center; text-decoration:none; display:inline-block;"
+               href="{{ url_for('dashboard.invites_page') }}?event_id={{ event.id }}&table_id={{ table.id }}">
+              View Assigned Guests
+            </a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty" style="grid-column:1/-1;">
+        <span class="empty-icon">🪑</span>
+        No tables created yet. Add your first table to begin assigning guests.
+      </div>
+    {% endif %}
+  </div>
+
+  {% else %}
+  <div class="empty">
+    <span class="empty-icon">🪑</span>
+    Select an event first to manage its tables.
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── CREATE TABLE MODAL ── -->
+<div class="modal-overlay" id="modal-create-table" style="display:none;" onclick="if(event.target===this)closeModal('modal-create-table')">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <div class="modal-title">Add Table</div>
+      <button class="btn btn-ghost" type="button" onclick="closeModal('modal-create-table')">✕</button>
+    </div>
+
+    <form id="create-table-form">
+      <input type="hidden" name="event_id" value="{{ event.id if event else '' }}">
+
+      <label class="form-label">Table Name</label>
+      <input class="form-input" name="name" id="create-table-name" placeholder="e.g. Table 1" required>
+
+      <label class="form-label">Seats</label>
+      <input class="form-input" type="number" name="seats" min="1" id="create-table-seats" placeholder="e.g. 8" required>
+
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:1.5rem;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-create-table')">Cancel</button>
+        <button type="submit" class="btn btn-gold">Save Table</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── EDIT TABLE MODAL ── -->
+<div class="modal-overlay" id="modal-edit-table" style="display:none;" onclick="if(event.target===this)closeModal('modal-edit-table')">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header">
+      <div class="modal-title">Edit Table</div>
+      <button class="btn btn-ghost" type="button" onclick="closeModal('modal-edit-table')">✕</button>
+    </div>
+
+    <form id="edit-table-form">
+      <input type="hidden" name="table_id" id="edit-table-id">
+
+      <label class="form-label">Table Name</label>
+      <input class="form-input" name="name" id="edit-table-name" required>
+
+      <label class="form-label">Seats</label>
+      <input class="form-input" type="number" name="seats" min="1" id="edit-table-seats" required>
+
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:1.5rem;">
+        <button class="btn btn-outline" type="button"
+        onclick="closeModal('modal-edit-table')">
+  Cancel
+</button>
+        <button type="submit" class="btn btn-gold">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-assign-guests" style="display:none;"
+     onclick="if(event.target===this)closeModal('modal-assign-guests')">
+  <div class="modal" style="max-width:850px;">
+    <div class="modal-header">
+      <div class="modal-title">Assign Guests to Table</div>
+      <button class="btn btn-ghost" type="button" onclick="closeModal('modal-assign-guests')">✕</button>
+    </div>
+
+    <div style="margin-bottom:12px; font-size:13px; color:var(--iv-muted);">
+      Event: <strong id="assign-event-name" style="color:var(--iv-gold);"></strong>
+      <span style="margin-left:12px;">Table: <strong id="assign-table-name" style="color:var(--iv-gold);"></strong></span>
+    </div>
+
+    <div id="assign-table-summary" style="margin-bottom:16px; font-size:13px;"></div>
+
+    <div id="assign-guest-list" style="max-height:420px; overflow:auto;"></div>
+  </div>
+</div>
+
+<!-- ── DELETE TABLE FORM ── -->
+<form id="delete-table-form" method="post" style="display:none;"></form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.currentTable = null;
+
+const CURRENT_EVENT_ID = {{ event.id if event else 'null' }};
+
+function filterTables() {
+  const q = document.getElementById('table-search').value.toLowerCase();
+  const sort = document.getElementById('table-sort').value;
+  const grid = document.getElementById('tables-grid');
+
+  if (!grid) return;
+
+  const cards = Array.from(grid.querySelectorAll('.table-card'));
+
+  let filtered = cards.filter(card => {
+    const name = (card.dataset.name || '').toLowerCase();
+    return !q || name.includes(q);
+  });
+
+  filtered.sort((a, b) => {
+    const aName = a.dataset.name || '';
+    const bName = b.dataset.name || '';
+
+    const aSeats = parseInt(a.dataset.seats || '0');
+    const bSeats = parseInt(b.dataset.seats || '0');
+
+    const aGuests = parseInt(a.dataset.guests || '0');
+    const bGuests = parseInt(b.dataset.guests || '0');
+
+    if (sort === 'seats-desc') return bSeats - aSeats;
+    if (sort === 'seats-asc') return aSeats - bSeats;
+    if (sort === 'guests-desc') return bGuests - aGuests;
+
+    return aName.localeCompare(bName);
+  });
+
+  cards.forEach(card => card.style.display = 'none');
+
+  filtered.forEach(card => {
+    card.style.display = '';
+    grid.appendChild(card);
+  });
+
+  const countEl = document.getElementById('table-count');
+
+  if (countEl) {
+    countEl.textContent =
+      `${filtered.length} table${filtered.length !== 1 ? 's' : ''}`;
+  }
+}
+
+/* =========================================================
+   EDIT TABLE
+========================================================= */
+
+function openEditTableModal(ev, id, name, seats) {
+
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+
+  window.currentTable = {
+    id,
+    name,
+    seats
+  };
+
+  document.getElementById('edit-table-id').value = id;
+  document.getElementById('edit-table-name').value = name || '';
+  document.getElementById('edit-table-seats').value = seats || '';
+
+  openModal('modal-edit-table');
+}
+
+function closeTableEditModal() {
+  closeModal('modal-edit-table');
+}
+
+/* =========================================================
+   DELETE TABLE
+========================================================= */
+
+function confirmDeleteTable(id, name) {
+
+  const ok = confirm(
+    `Delete table "${name}"?\n\nAll assigned guests will be unassigned.`
+  );
+
+  if (!ok) return;
+
+  const form = document.getElementById('delete-table-form');
+
+  form.action = `/dashboard/tables/${id}/delete`;
+
+  form.submit();
+}
+
+/* =========================================================
+   GENERIC FORM SUBMITTER
+========================================================= */
+
+async function submitJsonForm(form, url) {
+
+  const btn = form.querySelector('button[type="submit"]');
+
+  const originalText = btn.textContent;
+
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  try {
+
+    const resp = await fetch(url, {
+      method: 'POST',
+      body: new FormData(form)
+    });
+
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      alert(data.error || 'Something went wrong.');
+      return false;
+    }
+
+    return true;
+
+  } catch (err) {
+
+    console.error(err);
+
+    alert('Network error. Please try again.');
+
+    return false;
+
+  } finally {
+
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+
+/* =========================================================
+   CREATE TABLE
+========================================================= */
+
+document.getElementById('create-table-form')
+?.addEventListener('submit', async function(e) {
+
+  e.preventDefault();
+
+  const ok = await submitJsonForm(
+    this,
+    "{{ url_for('dashboard.create_table') }}"
+  );
+
+  if (ok) {
+    closeModal('modal-create-table');
+    location.reload();
+  }
+});
+
+/* =========================================================
+   EDIT TABLE SUBMIT
+========================================================= */
+
+document.getElementById('edit-table-form')
+?.addEventListener('submit', async function(e) {
+
+  e.preventDefault();
+
+  const tableId = document.getElementById('edit-table-id').value;
+
+  const url =
+    `/dashboard/tables/${tableId}/edit`;
+
+  const ok = await submitJsonForm(this, url);
+
+  if (ok) {
+    closeModal('modal-edit-table');
+    location.reload();
+  }
+});
+
+/* =========================================================
+   ASSIGN GUESTS
+========================================================= */
+
+let assignState = {
+  eventId: CURRENT_EVENT_ID,
+  tableId: null,
+  tables: [],
+  invites: []
+};
+
+async function openAssignGuests(tableId) {
+
+  if (!CURRENT_EVENT_ID) {
+    alert('Event not found.');
+    return;
+  }
+
+  try {
+
+    const res = await fetch(
+      `/dashboard/tables/assignment-data/${CURRENT_EVENT_ID}`
+    );
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      alert(data.error || 'Failed to load assignment data.');
+      return;
+    }
+
+    assignState.tableId = tableId;
+    assignState.tables = data.tables;
+    assignState.invites = data.invites;
+
+    const table = data.tables.find(
+      t => String(t.id) === String(tableId)
+    );
+
+    if (!table) {
+      alert('Table not found.');
+      return;
+    }
+
+    document.getElementById('assign-event-name').textContent =
+      data.event.name;
+
+    document.getElementById('assign-table-name').textContent =
+      table.name;
+
+    document.getElementById('assign-table-summary').innerHTML =
+      `
+      <strong>${table.used_seats}</strong> /
+      <strong>${table.seats}</strong> seats used
+      •
+      <strong>${table.remaining_seats}</strong> remaining
+      `;
+
+    renderAssignGuestList(table);
+
+    openModal('modal-assign-guests');
+
+  } catch (err) {
+
+    console.error(err);
+
+    alert('Network error while loading guests.');
+  }
+}
+
+function renderAssignGuestList(table) {
+
+  const box = document.getElementById('assign-guest-list');
+
+  if (!assignState.invites.length) {
+
+    box.innerHTML = `
+      <div class="empty">
+        No guests found for this event.
+      </div>
+    `;
+
+    return;
+  }
+
+  box.innerHTML = assignState.invites.map(inv => {
+
+    return `
+      <div style="
+        display:grid;
+        grid-template-columns: 1.5fr 120px 180px auto;
+        gap:10px;
+        align-items:center;
+        padding:12px;
+        border:1px solid rgba(255,255,255,0.06);
+        border-radius:10px;
+        margin-bottom:10px;
+      ">
+
+        <div>
+          <div style="font-weight:600;">
+            ${inv.name}
+          </div>
+
+          <div style="font-size:12px;color:var(--iv-muted);">
+            ${inv.phone || ''}
+          </div>
+
+          <div style="font-size:12px;color:var(--iv-muted);">
+            ${inv.table_name || 'Not assigned'}
+          </div>
+        </div>
+
+        <div>
+          ${inv.seats} seat(s)
+        </div>
+
+        <div>
+          <select class="form-input"
+                  data-invite-id="${inv.id}">
+
+            <option value="">Select table</option>
+
+            ${assignState.tables.map(t => `
+              <option value="${t.id}"
+                ${String(inv.table_id || '') === String(t.id)
+                  ? 'selected'
+                  : ''}>
+                ${t.name}
+                (${t.remaining_seats} left)
+              </option>
+            `).join('')}
+
+          </select>
+        </div>
+
+        <div>
+          <button type="button"
+                  class="btn btn-gold btn-sm"
+                  onclick="saveInviteTable(${inv.id}, this)">
+            Save
+          </button>
+        </div>
+
+      </div>
+    `;
+
+  }).join('');
+}
+
+/* =========================================================
+   SAVE ASSIGNMENT
+========================================================= */
+
+async function saveInviteTable(inviteId, btn) {
+
+  const row = btn.closest('div[style*="grid-template-columns"]');
+
+  const select = row.querySelector('select');
+
+  const tableId = select.value;
+
+  if (!tableId) {
+    alert('Please select a table.');
+    return;
+  }
+
+  const formData = new FormData();
+
+  formData.append('event_id', CURRENT_EVENT_ID);
+  formData.append('invite_id', inviteId);
+  formData.append('table_id', tableId);
+
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  try {
+
+    const res = await fetch('/dashboard/tables/assign', {
+      method: 'POST',
+      body: formData
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      alert(data.error || 'Assignment failed.');
+      return;
+    }
+
+    await openAssignGuests(assignState.tableId);
+
+  } catch (err) {
+
+    console.error(err);
+
+    alert('Network error.');
+
+  } finally {
+
+    btn.disabled = false;
+    btn.textContent = 'Save';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  filterTables();
+});
+</script>
+{% endblock %}
